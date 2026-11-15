@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const source=readFileSync(new URL('./workground/index.html',import.meta.url),'utf8');
+for(const script of source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g))if(script[1].trim())new vm.Script(script[1]);
+const colors=source.match(/    const colors=([^\n]+);/)[0];
+const start=source.indexOf('    function soft(hex)'),end=source.indexOf('    form.addEventListener(\'submit\',event=>',start);
+assert.ok(start>0&&end>start);
+const context=vm.createContext({});
+vm.runInContext(colors+'\n'+source.slice(start,end)+'\nthis.picker=shadePickerRequest;this.shades=shadePalettes;this.updates=shadeUpdates;',context);
+const request=context.picker('I want to change the color to blue');
+assert.equal(request.family,'blue');
+assert.equal(context.shades.blue.length,8);
+assert.equal(context.picker('Make the button blue'),null);
+assert.equal(context.picker('Change the background to blue'),null);
+assert.equal(context.picker('Change the color to blue and pink'),null);
+const updates=JSON.parse(JSON.stringify(context.updates(request.plan,'#1d4ed8')));
+assert.equal(updates.accent,'#1d4ed8');
+assert.equal(updates.button,'#1d4ed8');
+assert.equal(updates.secondary,context.soft('#1d4ed8'));
+assert.equal(updates.background,context.soft(context.soft('#1d4ed8')));
+assert.match(source,/data-save-shade/);
+assert.match(source,/await saveDraftNow\(\)/);
+console.log('Main Workground shade picker syntax and color routing passed.');
