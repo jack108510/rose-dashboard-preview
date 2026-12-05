@@ -806,7 +806,7 @@
 #rose-workground-widget .wr-panel{background:linear-gradient(155deg,rgba(237,230,224,var(--rose-glass-top,.87)),rgba(194,177,164,var(--rose-glass-bottom,.72)));backdrop-filter:blur(var(--rose-glass-blur,44px)) saturate(1.05);-webkit-backdrop-filter:blur(var(--rose-glass-blur,44px)) saturate(1.05)}
 #rose-workground-widget .wr-panel:before{opacity:var(--rose-glass-sheen,1)}
 @media(prefers-reduced-transparency:reduce){#rose-workground-widget .wr-panel{background:#ede6e0;backdrop-filter:none;-webkit-backdrop-filter:none}#rose-workground-widget .wr-panel:before{display:none}}
-</style></head>
+</style><script src="rose-individual-billing.js?v=20261205" defer></script></head>
 <body>
   <div class="dg-gate" id="desktopGate" role="note" aria-label="Desktop only"><p class="dg-mark" aria-hidden="true">✳</p><p class="dg-eyebrow">ROSE WORKGROUND</p><h1>This one needs a bigger screen.</h1><p class="dg-copy">Rose Workground is a desktop tool, so it is not available on phones or small screens. Open this page on a computer to sign in and get to work.</p><div class="dg-rule" aria-hidden="true"></div></div>
   <main class="shell" data-build="jack-blank-1">
@@ -1751,6 +1751,7 @@ function connectCardLabel(kind){return kind==='crm'?'CRM / lead destination':kin
         const r=await fetch('https://wildrose-widget.wildeautomations.com/api/rose-account-dashboard',{method:'POST',headers:{'Content-Type':'application/json','Authorization':`Bearer ${token}`},body:JSON.stringify({token})});
         const j=await r.json().catch(()=>({}));
         if(!r.ok){const error=new Error(j.error||'Account sync failed');error.status=r.status;throw error}
+        window.dispatchEvent(new CustomEvent('rose-account-access',{detail:j.access}));
         const accountIdentity=String(j.customer?.checkoutLeadId||j.account?.email||'').trim().toLowerCase();
         if(accountIdentity&&localStorage.getItem('roseClientSettingsAccountIdentity')!==accountIdentity){
           clearAccountCache();
