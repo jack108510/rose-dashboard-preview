@@ -864,7 +864,7 @@ if(swiftBusiness){s.dataset.previewReceptionist='swift-line-locating';s.dataset.
       s.dataset.accent=swiftBusiness?'#e8620a':'#ff5722';
       s.dataset.mount='#rose-workground-widget';
       s.dataset.contained='true';
-      s.addEventListener('load',()=>{wireWidgetTextEditing();if(window.__rosePendingIdentity)window.__roseWorkgroundSetIdentity?.(window.__rosePendingIdentity);if(swiftBusiness)setTimeout(()=>{document.querySelector('#rose-workground-widget .wr-fab')?.click();document.querySelector('#rose-workground-widget .wr-tab[data-view="chat"]')?.click()},60)});document.currentScript.after(s);
+      s.addEventListener('load',()=>{const ready=()=>{wireWidgetTextEditing();if(window.__rosePendingIdentity)window.__roseWorkgroundSetIdentity?.(window.__rosePendingIdentity);if(swiftBusiness)setTimeout(()=>{document.querySelector('#rose-workground-widget .wr-fab')?.click();document.querySelector('#rose-workground-widget .wr-tab[data-view="chat"]')?.click()},60)};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',ready,{once:true});else ready()});document.currentScript.after(s);
     })();
   </script>
   <script src="rose-draft-sync.js?v=20261020"></script>
