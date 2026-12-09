@@ -1,0 +1,17 @@
+{
+  "name": "rose-workground-preview",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:rose2": "node scripts/build-rose2-preview.mjs",
+    "test:rose2": "node --test tests/rose2-*.test.mjs"
+  },
+  "dependencies": {
+    "@elevenlabs/client": "1.38.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "playwright": "1.64.1"
+  }
+}

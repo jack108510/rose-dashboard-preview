@@ -1,0 +1,22 @@
+name: Rose 2 preview checks
+on:
+  pull_request:
+    paths: ['workground/**', 'source/**', 'scripts/**', 'tests/rose2-*.test.mjs', 'package*.json', '.github/workflows/rose2-preview-checks.yml']
+  push:
+    branches: [main]
+    paths: ['workground/**', 'source/**', 'scripts/**', 'tests/rose2-*.test.mjs', 'package*.json', '.github/workflows/rose2-preview-checks.yml']
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build:rose2
+      - run: git diff --exit-code -- workground/rose2-preview.js
+      - run: node --test tests/rose2-*.test.mjs tests/reliability.test.mjs test-settings-client-isolation.mjs test-site-live-switch.mjs test-message-preview.mjs test-first-use.mjs

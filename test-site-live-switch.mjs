@@ -22,6 +22,7 @@ function setup(widgetActive, fetch) {
     roseAccountProfile: { widgetActive },
     document: { getElementById: () => button },
     roseAccountToken: () => 'test-token', fetch,
+    accountInstallState: () => ({ connected: true }),
     notify: message => messages.push(message),
   };
   vm.runInNewContext(`${source.slice(start, end)}\nthis.renderSiteLiveSwitch=renderSiteLiveSwitch;this.toggleSiteLiveSwitch=toggleSiteLiveSwitch`, context);

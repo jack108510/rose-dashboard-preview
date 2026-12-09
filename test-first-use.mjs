@@ -82,10 +82,14 @@ test('preview task opens Chat and puts the visitor input in focus', () => {
     '.wr-tab[data-view="chat"]': { click: () => calls.push('chat') },
     '.wr-input': { focus: () => calls.push('focus') },
   })[selector] };
-  const context = { document: { getElementById: () => widget } };
+  const context = { window: {}, document: { getElementById: () => widget } };
   vm.runInNewContext(`${source.slice(start, end)}\nthis.openChatPreview=openChatPreview`, context);
   context.openChatPreview();
   assert.deepEqual(calls, ['open', 'chat', 'focus']);
+  calls.length = 0;
+  context.window.RosePreviewRollout = { showChat: () => { calls.push('rose2-chat'); return true; } };
+  context.openChatPreview();
+  assert.deepEqual(calls, ['rose2-chat'], 'The selected Rose 2.0 preview receives the test action');
 });
 
 test('the demo opens with a useful customer greeting', () => {
