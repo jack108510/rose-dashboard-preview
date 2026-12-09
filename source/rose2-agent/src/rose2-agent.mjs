@@ -39,9 +39,7 @@ export function mountRoseAgent(host, { saved, call, setActive, report, voiceFact
     const a = record.draft?.appearance || {}, portrait = a.character;
     api.setCharacter({ name: a.assistantName || 'Rose', greeting: a.greetingMessage || 'How can I help?', imageUrl: portrait?.imageUrl || empty, imageDescription: portrait?.description || 'Rose animated orb' });
     find('idle-avatar').hidden = !portrait;
-    const logo = find('branding-logo');
-    logo.hidden = !a.avatarUrl;
-    if (a.avatarUrl) logo.src = a.avatarUrl; else logo.removeAttribute('src');
+    find('branding-logo')?.remove();
     find('motion-orb').hidden = !!portrait;
     if (portrait) { orb?.destroy(); orb = null; }
     else if (!orb) { orb = new window.RoseMotionOrb(find('motion-orb'), { color: color(a.orbColor, color(a.brandPrimary, '#ff5722')), state: host.dataset.state || 'idle' }); find('motion-orb').roseMotionOrb = orb; }
@@ -50,7 +48,7 @@ export function mountRoseAgent(host, { saved, call, setActive, report, voiceFact
     for (const [key, property] of Object.entries(mapping)) { host.style.removeProperty(property); if (typeof a[key] === 'string' && CSS.supports('color', a[key])) host.style.setProperty(property, a[key]); }
     find('budget-note').textContent = record.demo ? 'Rose 2.0 · Temporary saved draft' : 'Rose 2.0 · Saved draft';
     find('trial-info').textContent = record.demo ? 'Click Call to start a two-minute voice test. Audio is sent to Rose’s voice provider; recording is disabled.' : 'Voice testing is available on your installed Rose. Chat tests this saved draft here.';
-    // No logo becomes a replacement character: avatarUrl remains saved branding.
+    // Saved logos remain in the account draft; Rose 2.0 does not display them.
     host.dataset.standard = 'rose-2.0-motion-orb';
   }
   update(saved);
