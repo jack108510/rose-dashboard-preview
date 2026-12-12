@@ -57,6 +57,9 @@ test('Claude setup supports handoff, manual fallback and mobile without account 
     assert.equal(await page.getByRole('heading', { name: 'Bring your Rose into Claude.' }).isVisible(), true);
     assert.deepEqual(writes, []);
     assert.deepEqual(errors, []);
+    await page.goto(origin + '/workground/?section=Settings&settings=claude');
+    await page.waitForURL('**/login.html?next=*');
+    assert.equal(new URL(page.url()).searchParams.get('next'), 'workground/?section=Settings&settings=claude');
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
