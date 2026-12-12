@@ -806,7 +806,8 @@
 #rose-workground-widget .wr-panel{background:linear-gradient(155deg,rgba(237,230,224,var(--rose-glass-top,.87)),rgba(194,177,164,var(--rose-glass-bottom,.72)));backdrop-filter:blur(var(--rose-glass-blur,44px)) saturate(1.05);-webkit-backdrop-filter:blur(var(--rose-glass-blur,44px)) saturate(1.05)}
 #rose-workground-widget .wr-panel:before{opacity:var(--rose-glass-sheen,1)}
 @media(prefers-reduced-transparency:reduce){#rose-workground-widget .wr-panel{background:#ede6e0;backdrop-filter:none;-webkit-backdrop-filter:none}#rose-workground-widget .wr-panel:before{display:none}}
-</style><script src="rose-individual-billing.js?v=20261205" defer></script><link rel="stylesheet" href="rose-preview-rollout.css?v=rose2-opt-in-1"><script src="rose-preview-rollout.js?v=rose2-opt-in-1"></script></head>
+</style><script src="rose-individual-billing.js?v=20261205" defer></script><link rel="stylesheet" href="rose-preview-rollout.css?v=rose2-opt-in-1"><script src="rose-preview-rollout.js?v=rose2-opt-in-1"></script><link rel="stylesheet" href="rose-claude-setup.css?v=1"><script src="rose-claude-setup.js?v=1"></script>
+</head>
 <body>
   <div class="dg-gate" id="desktopGate" role="note" aria-label="Desktop only"><p class="dg-mark" aria-hidden="true">✳</p><p class="dg-eyebrow">ROSE WORKGROUND</p><h1>This one needs a bigger screen.</h1><p class="dg-copy">Rose Workground is a desktop tool, so it is not available on phones or small screens. Open this page on a computer to sign in and get to work.</p><div class="dg-rule" aria-hidden="true"></div></div>
   <main class="shell" data-build="jack-blank-1">
@@ -2000,7 +2001,7 @@ function connectCardLabel(kind){return kind==='crm'?'CRM / lead destination':kin
       document.addEventListener('pointerdown',event=>{if(wrap&&!wrap.contains(event.target)&&!panel?.hidden){panel.hidden=true;toggle?.setAttribute('aria-expanded','false')}});
       document.addEventListener('keydown',event=>{if(event.key==='Escape'&&panel&&!panel.hidden){panel.hidden=true;toggle?.setAttribute('aria-expanded','false');toggle?.focus()}});
     }
-    let activeSettingsTab=new URLSearchParams(location.search).get('settings')==='support'?'support':'website',mfaSetup=null,mfaRecoveryCodes=[],supportSubmissionId='',supportAcknowledgement=null;
+    let activeSettingsTab=['website','business','account','security','support','claude','advanced'].includes(new URLSearchParams(location.search).get('settings'))?new URLSearchParams(location.search).get('settings'):'website',mfaSetup=null,mfaRecoveryCodes=[],supportSubmissionId='',supportAcknowledgement=null;
     let activeInstallMethod=new URLSearchParams(location.search).get('install')==='self'?'self':'invite';
     let installPlatformChoice='';
     function installPlatformSteps(provider){
@@ -2126,9 +2127,10 @@ function connectCardLabel(kind){return kind==='crm'?'CRM / lead destination':kin
       if(!site||!summary||!secondary)return;
       const nav=document.createElement('nav');nav.className='account-settings-nav';nav.setAttribute('aria-label','Settings sections');
       const navLabel=document.createElement('span');navLabel.className='account-settings-nav-label';navLabel.textContent='Settings';nav.append(navLabel);
-      if(!['website','business','account','security','support','advanced'].includes(activeSettingsTab))activeSettingsTab='website';
-      const panels={};for(const [key,label] of [['website','Website'],['business','Business details'],['account','Account & billing'],['security','Password & security'],['support','Help & support'],['advanced','Developer']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.settingsTab=key;button.setAttribute('aria-pressed',String(key===activeSettingsTab));nav.append(button);const panel=document.createElement('section');panel.className='account-settings-panel';panel.dataset.settingsPanel=key;panel.hidden=key!==activeSettingsTab;panels[key]=panel}
+      if(!['website','business','account','security','support','claude','advanced'].includes(activeSettingsTab))activeSettingsTab='website';
+      const panels={};for(const [key,label] of [['website','Website'],['business','Business details'],['account','Account & billing'],['security','Password & security'],['support','Help & support'],['claude','Claude'],['advanced','Developer']]){const button=document.createElement('button');button.type='button';button.textContent=label;button.dataset.settingsTab=key;button.setAttribute('aria-pressed',String(key===activeSettingsTab));nav.append(button);const panel=document.createElement('section');panel.className='account-settings-panel';panel.dataset.settingsPanel=key;panel.hidden=key!==activeSettingsTab;panels[key]=panel}
       const intro=(title,description)=>{const header=document.createElement('div');header.className='account-settings-intro';const heading=document.createElement('h2');heading.textContent=title;const body=document.createElement('p');body.textContent=description;header.append(heading,body);return header};
+      panels.claude.innerHTML='<p><a href="https://workground.wildroseautomations.ca/workground/connect-claude.html" target="_blank" rel="noopener noreferrer">Open the Rose + Claude setup guide ↗</a></p>';window.RoseClaudeSetup?.mount(panels.claude);
       const oldInviteActions=site.querySelector('.account-connect-actions');if(oldInviteActions)oldInviteActions.remove();
       site.querySelector('.install-explainer')?.remove();
       site.querySelector('.account-lifecycle')?.remove();
@@ -2159,7 +2161,7 @@ function connectCardLabel(kind){return kind==='crm'?'CRM / lead destination':kin
       panels.advanced.append(intro('Developer','API keys for custom integrations.'));const developerButton=nav.querySelector('[data-settings-tab=advanced]');if(developerButton)developerButton.hidden=true;const developerAccess=document.createElement('button');developerAccess.type='button';developerAccess.className='ghost settings-developer-access';developerAccess.textContent='Show developer settings';developerAccess.addEventListener('click',()=>{if(developerButton)developerButton.hidden=false;developerButton?.click()});panels.account.append(developerAccess);
       if(api)panels.advanced.append(api);
       secondary.remove();
-      const layout=document.createElement('div');layout.className='account-settings-layout';const content=document.createElement('div');content.className='account-settings-content';content.append(panels.website,panels.business,panels.account,panels.security,panels.support,panels.advanced);layout.append(nav,content);page.append(layout);
+      const layout=document.createElement('div');layout.className='account-settings-layout';const content=document.createElement('div');content.className='account-settings-content';content.append(panels.website,panels.business,panels.account,panels.security,panels.support,panels.claude,panels.advanced);layout.append(nav,content);page.append(layout);
       nav.addEventListener('click',event=>{const button=event.target.closest('[data-settings-tab]');if(!button)return;activeSettingsTab=button.dataset.settingsTab;for(const [key,panel] of Object.entries(panels))panel.hidden=key!==activeSettingsTab;nav.querySelectorAll('[data-settings-tab]').forEach(item=>item.setAttribute('aria-pressed',String(item===button)));messages.scrollTop=0});
       wireInstallChoices();wireSecuritySettings();wireSupportSettings();
     }
