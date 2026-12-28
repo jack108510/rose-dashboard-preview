@@ -23,7 +23,7 @@
     const page = await res.text();
     const end = page.lastIndexOf('</body>');
     if (end < 0) throw new Error('unexpected page');
-    const addon = '<link rel="stylesheet" href="agent-addon.css?v=2"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com"<\/script><script src="agent-addon.js?v=2"><\/script>';
+    const addon = '<link rel="stylesheet" href="agent-addon.css?v=3"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com"<\/script><script src="agent-addon.js?v=3"><\/script>';
     document.open();
     document.write((page.slice(0, end) + addon + page.slice(end)).replace('<title>Rose Workground</title>', '<title>Rose Workground 2.0</title>'));
     document.close();
