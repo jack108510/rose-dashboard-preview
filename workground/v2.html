@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Rose Workground 2.0</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f0e8;color:#19130f;font:16px system-ui,sans-serif}</style>
+</head>
+<body>
+<p id="status" role="status">Opening Workground 2.0…</p>
+<script>
+// Workground 2.0 is the current Workground page plus the customer-agent add-on.
+// It loads index.html each time rather than keeping a copy, so the two cannot drift apart.
+(async () => {
+  if (!localStorage.getItem('wildroseDashboardToken') && !localStorage.getItem('roseDashboardToken')) {
+    location.replace('../login.html?next=workground/v2.html');
+    return;
+  }
+  try {
+    const res = await fetch('index.html', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    const page = await res.text();
+    const end = page.lastIndexOf('</body>');
+    if (end < 0) throw new Error('unexpected page');
+    const addon = '<link rel="stylesheet" href="agent-addon.css?v=2"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com"<\/script><script src="agent-addon.js?v=2"><\/script>';
+    document.open();
+    document.write((page.slice(0, end) + addon + page.slice(end)).replace('<title>Rose Workground</title>', '<title>Rose Workground 2.0</title>'));
+    document.close();
+  } catch {
+    document.getElementById('status').innerHTML = 'Workground 2.0 could not open. Refresh to try again, or <a href="./">open the current Workground</a>.';
+  }
+})();
+</script>
+</body>
+</html>
