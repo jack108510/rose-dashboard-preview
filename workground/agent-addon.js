@@ -109,116 +109,151 @@
   document.body.append(panel);
   new MutationObserver(placeCard).observe(document.getElementById('messages'), { childList: true });
 
-  // ---- Workstation: the builder AI keeps the chat; what it builds is shown on the right ----
+  // ---- The sheet: the right side is graph paper with one automation on it, drawn by Rose ----
   const right = document.querySelector('aside.right'), app = document.querySelector('.app'), input = document.getElementById('commandInput');
   if (!right || !app || !input) return;
-  const KINDS = {
-    quote_request: { name: 'Quotes', asks: 'Another business asks for a quote', needs: 'Service, location, contact and permission to share it' },
-    booking_request: { name: 'Bookings', asks: 'Another business asks to book a job', needs: 'Service, date, location, contact and permission' },
-    callback_request: { name: 'Callbacks', asks: 'Another business asks for a call back', needs: 'Reason, contact and permission' },
-  };
-  let mode = 'work', kind = 'quote_request', view = null, lit = null, started = false, note = '', shown = null;
-  // The old page's own list of workflows and its own cards, so connect, test and publish work as they always have.
-  const built = () => (typeof workflows === 'undefined' ? [] : workflows);
-  const builds = el('div', { className: 'ws-builds' }), pipeline = el('div', { className: 'ws-b2b' });
-  function drawBuilds() {
-    const list = built(), now = list.map(w => w.id).join();
-    if (now === shown) return;
-    shown = now;
-    builds.replaceChildren(el('div', { className: 'ws-head' }, el('div', {}, el('small', {}, 'Built with Rose'), el('h2', {}, 'Automations'))),
-      // The old styles, and the old redraws, look for these two wrappers around a card.
-      ...(list.length ? list.map(w => el('div', { className: 'workflows-page' }, el('div', { className: 'wf-detail-body' }, window.buildWorkflowCard(w, true))))
-        : [el('p', { className: 'ws-empty' }, 'Tell Rose on the left what should happen. The automation and the apps it needs show up here.')]));
-  }
-  const board = el('div', { className: 'ws', 'aria-label': 'Automation workstation' });
+  let mode = 'work', view = null, started = false, note = '', shown = '', about = 'workflow', turn = 0;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const SVG = 'http://www.w3.org/2000/svg';
+  const wires = document.createElementNS(SVG, 'svg');
+  wires.setAttribute('class', 'gp-wires');
+  const says = el('span', { className: 'gp-says' });
+  const rose = el('div', { className: 'gp-agent', hidden: true }, el('span', { className: 'gp-mark' }, el('img', { src: 'logos/wildrose.png', alt: '' })), says);
+  const steps = el('ol', { className: 'gp-steps' });
+  const sheet = el('div', { className: 'gp-sheet' }, wires, steps, rose);
+  const board = el('div', { className: 'ws gp', 'aria-label': 'Automation' }, sheet);
   const modeButton = (label, value) => button(label, () => setMode(value));
-  const workButton = modeButton('Automations', 'work'), widgetButton = modeButton('Widget', 'widget');
+  const workButton = modeButton('Automation', 'work'), widgetButton = modeButton('Widget', 'widget');
   right.prepend(el('div', { className: 'ws-switch' }, workButton, widgetButton), board);
   const building = () => document.querySelector('.section-tab.active:not(.ra-tab)')?.dataset.section === 'Appearance';
+
+  // What to draw: the newest automation built in the chat, or how requests from customers' agents are handled.
+  function automation() {
+    const list = typeof workflows === 'undefined' ? [] : workflows;
+    const wf = about === 'workflow' && list[0];
+    if (wf) {
+      const nodes = wf.nodes?.length ? wf.nodes : [['Trigger', 'New Rose lead', 'trigger'], ['Rose AI', 'Decide next step', 'ai'], [wf.tool || 'App', 'Run the action', 'app']];
+      return nodes.slice(0, 8).map((n, i) => {
+        const name = window.wfNodeName(n), type = window.wfNodeType(n);
+        const kind = type === 'trigger' || i === 0 ? 'trigger' : type === 'ai' || /^rose/i.test(name) ? 'rose' : 'app';
+        const meta = kind === 'app' ? window.toolMeta(n.app || name) : null;
+        return { kind, label: kind === 'trigger' ? 'When' : kind === 'rose' ? 'Rose' : meta.name || name, text: window.wfNodeDesc(n) || name, slug: meta?.slug };
+      });
+    }
+    const quote = view?.business.policy.actions.quote_request;
+    return [
+      { kind: 'trigger', label: 'When', text: 'A customer\'s AI agent asks for a quote' },
+      { kind: 'rose', label: 'Rose', text: 'Checks the job, the location and permission to share contact details' },
+      { kind: 'rose', label: 'Rose', text: quote?.enabled && quote.agentMayDecide ? `Sends your listed price if it is $${quote.maxAmount} or less` : 'Brings the request to you to decide' },
+      { kind: 'trigger', label: 'Then', text: 'The customer confirms the offer' },
+    ];
+  }
+
+  const icon = step => {
+    const box = el('span', { className: 'gp-icon' });
+    if (step.kind === 'rose') box.append(el('img', { src: 'logos/wildrose.png', alt: '' }));
+    else if (step.kind === 'app') box.innerHTML = window.workflowLogoHtml(step.slug, step.label); // the old page's own helper, which escapes
+    else box.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2 4 13.6h6.6L9.4 22 20 9.8h-6.9L13.2 2Z"/></svg>';
+    return box;
+  };
+  const wait = ms => new Promise(done => setTimeout(done, ms));
+  const thinking = () => Boolean(document.querySelector('#messages .bubble.thinking'));
+  function moveRose(x, y, text) {
+    rose.hidden = false;
+    rose.style.transform = `translate(${x}px,${y}px)`;
+    says.textContent = text;
+    rose.classList.toggle('flip', x + 60 + says.offsetWidth > board.clientWidth);
+  }
+  // Everything sits on the 20px squares of the paper.
+  const snap = n => Math.round(n / 20) * 20;
+  function place(items) {
+    const wide = board.clientWidth, narrow = wide < 560, width = narrow ? wide - 60 : 280;
+    const tall = Math.max(150, Math.min(190, (board.clientHeight - 120) / items.length));
+    sheet.style.height = `${Math.max(board.clientHeight, snap(100 + tall * items.length))}px`;
+    items.forEach((item, i) => {
+      const middle = wide / 2, x = narrow ? 20 : snap(i % 2 ? middle + 10 : middle - width - 10);
+      Object.assign(item.style, { left: `${x}px`, top: `${snap(80 + tall * i)}px`, width: `${snap(width)}px` });
+    });
+    wires.replaceChildren(...items.slice(1).map((to, i) => {
+      const from = items[i], path = document.createElementNS(SVG, 'path');
+      const x1 = from.offsetLeft + from.offsetWidth / 2, y1 = from.offsetTop + from.offsetHeight, x2 = to.offsetLeft + to.offsetWidth / 2, y2 = to.offsetTop;
+      const bend = snap((y1 + y2) / 2);
+      path.setAttribute('d', `M${x1} ${y1}V${bend}H${x2}V${y2}`);
+      path.setAttribute('pathLength', '1');
+      if (from.classList.contains('drawn') && to.classList.contains('drawn')) path.classList.add('drawn');
+      return path;
+    }));
+  }
+
+  async function perform(plan) {
+    const mine = turn += 1, stop = () => mine !== turn || mode !== 'work';
+    const items = plan.map(step => el('li', { className: `gp-step gp-${step.kind}` }, icon(step), el('div', {}, el('b', {}, step.label), el('p', {}, step.text))));
+    steps.replaceChildren(...items);
+    place(items);
+    if (calm.matches) { items.forEach(item => item.classList.add('drawn')); place(items); rose.hidden = true; return; }
+    const at = (item, text) => {
+      moveRose(item.offsetLeft + item.offsetWidth - 26, item.offsetTop + item.offsetHeight - 14, text);
+      if (sheet.offsetHeight > board.clientHeight) board.scrollTo({ top: item.offsetTop - board.clientHeight / 2, behavior: 'smooth' });
+    };
+    // Rose draws it.
+    for (const [i, item] of items.entries()) {
+      if (i) wires.children[i - 1]?.classList.add('drawn');
+      at(item, i ? 'Adding the next step' : 'Drawing your automation');
+      await wait(650); if (stop()) return;
+      item.classList.add('drawn');
+      const line = item.querySelector('p');
+      for (let n = 0; n <= plan[i].text.length; n += 2) { line.textContent = plan[i].text.slice(0, n); await wait(16); if (stop()) return; }
+      line.textContent = plan[i].text;
+      await wait(220); if (stop()) return;
+    }
+    // Then walks through it. The label says it is a walk-through, because nothing is being sent.
+    while (!stop()) {
+      for (const [i, item] of items.entries()) {
+        while (thinking()) { says.textContent = 'Working on your message'; await wait(300); if (stop()) return; }
+        at(item, 'Showing how it runs');
+        wires.children[i - 1]?.classList.add('busy');
+        await wait(600); if (stop()) return;
+        item.classList.add('busy');
+        await wait(1300); if (stop()) return;
+        item.classList.remove('busy');
+        wires.children[i - 1]?.classList.remove('busy');
+      }
+      await wait(2500);
+    }
+  }
+  // Redrawn only when the automation itself changes.
+  function drawSheet() {
+    if (mode !== 'work' || !board.clientWidth) return;
+    const plan = automation(), now = JSON.stringify(plan);
+    if (now === shown) return;
+    shown = now;
+    perform(plan);
+  }
+  new ResizeObserver(() => { if (board.clientWidth && steps.children.length) place([...steps.children]); }).observe(board);
 
   function setMode(value) {
     mode = value;
     right.classList.toggle('ws-on', mode === 'work');
     workButton.classList.toggle('on', mode === 'work');
     widgetButton.classList.toggle('on', mode !== 'work');
-    if (mode === 'work') { board.replaceChildren(builds, pipeline); drawBuilds(); draw().catch(failed); }
+    shown = '';
+    if (mode === 'work') draw().catch(failed);
   }
-  const failed = error => pipeline.replaceChildren(el('p', { className: 'ra-message' }, error.message));
-  const current = () => view.business.policy.actions;
+  // The sheet can still be drawn when the request service does not answer.
+  const failed = error => { console.warn('Workground 2.0:', error.message); drawSheet(); };
+  async function draw() { view = await api('state'); drawSheet(); }
   const settings = (change = {}) => {
     const p = view.business.policy, a = p.actions;
     return { paused: p.paused, quote: a.quote_request.enabled, booking: a.booking_request.enabled, callback: a.callback_request.enabled,
       maxAmount: a.quote_request.agentMayDecide ? a.quote_request.maxAmount ?? '' : '', perDay: a.booking_request.perDay ?? '', ...change };
   };
-  const rule = type => {
-    const a = current()[type];
-    if (type === 'quote_request') return a.agentMayDecide ? `Price on your list and $${a.maxAmount} or less: sent by itself. Anything else comes to you.` : 'You approve, counter or reject each one.';
-    if (type === 'booking_request') return `You approve each one.${a.perDay === undefined ? '' : ` No more than ${a.perDay} a day.`}`;
-    return 'It waits for you to answer.';
-  };
-  const status = type => (!current()[type].enabled ? 'Off' : view.business.policy.paused ? 'Paused' : view.business.published ? 'Live' : 'Draft');
-
-  async function draw() {
-    view = await api('state');
-    const on = current()[kind].enabled;
-    const decided = lit && ['approved', 'countered', 'confirmed'].includes(lit);
-    const steps = [
-      ['Trigger', KINDS[kind].asks, Boolean(lit)],
-      ['Check', KINDS[kind].needs, Boolean(lit)],
-      ['Your rule', rule(kind), Boolean(lit)],
-      ['Answer', lit === 'waiting_on_business' ? 'Waiting on you' : 'An offer goes back to them', Boolean(lit)],
-      ['They confirm', 'Nothing is agreed until they do', decided && lit === 'confirmed'],
-      ['Done', kind === 'booking_request' ? 'The job goes on your calendar feed' : 'Marked confirmed in your pipeline', lit === 'confirmed'],
-    ];
-    const stage = (title, states) => {
-      const items = view.requests.filter(r => states(r.state));
-      return el('div', { className: 'ws-stage' }, el('b', {}, `${title} · ${items.length}`), items.slice(0, 3).map(r => el('div', { className: 'ws-deal' },
-        el('span', {}, `${words(r.type).replace(' request', '')}${r.offer?.terms.amount ? ` · $${r.offer.terms.amount}` : ''}${r.test ? ' · test' : ''}`),
-        r.test && r.state === 'approved' && button('They confirm', () => confirmTest(r)),
-        r.state === 'waiting_on_business' && button('Answer', () => tab.click()))));
-    };
-    const a = current()[kind], p = view.business.policy;
-    const enabled = el('input', { type: 'checkbox', checked: a.enabled });
-    const limit = el('input', { type: 'number', min: 0, value: kind === 'quote_request' ? (a.agentMayDecide ? a.maxAmount : '') : a.perDay ?? '' });
-    const key = { quote_request: 'quote', booking_request: 'booking', callback_request: 'callback' }[kind];
-    const saveRule = () => run(async () => {
-      await api('rules', settings({ [key]: enabled.checked, ...(kind === 'quote_request' ? { maxAmount: limit.value } : kind === 'booking_request' ? { perDay: limit.value } : {}) }));
-      note = view.business.published ? 'Saved. It is in effect now.' : 'Saved as a draft. Publish to turn it on.';
-    });
-    enabled.onchange = limit.onchange = saveRule;
-    pipeline.replaceChildren(
-      el('div', { className: 'ws-head' }, el('div', {}, el('small', {}, 'Business to business pipeline'), el('h2', {}, 'Requests from other businesses')),
-        el('div', { className: 'ra-row' }, button('Test run', () => run(testRun)), button(view.business.published ? 'Publish changes' : 'Publish', () => run(publish), true))),
-      el('div', { className: 'ws-kinds' }, Object.entries(KINDS).map(([type, k]) =>
-        el('button', { type: 'button', className: type === kind ? 'on' : '', onclick: () => { kind = type; lit = null; draw().catch(failed); } }, k.name, el('i', {}, status(type))))),
-      el('div', { className: 'ws-rule' }, el('label', {}, enabled, ` Accept ${KINDS[kind].name.toLowerCase()}`),
-        kind === 'quote_request' && el('label', {}, 'Send listed prices by itself up to $', limit),
-        kind === 'booking_request' && el('label', {}, 'Most bookings a day', limit),
-        p.paused && button('Resume', () => run(() => api('rules', settings({ paused: false }))))),
-      note && el('p', { className: 'ws-note', role: 'status' }, note),
-      el('ol', { className: on ? 'ws-flow' : 'ws-flow ws-off' }, steps.map(([title, text, done]) => el('li', { className: done ? 'done' : '' }, el('b', {}, title), el('span', {}, text)))),
-      el('div', { className: 'ws-pipeline' },
-        stage('Waiting on you', s => s === 'waiting_on_business'),
-        stage('With them', s => !['waiting_on_business', 'confirmed', 'rejected', 'withdrawn', 'expired'].includes(s)),
-        stage('Confirmed', s => s === 'confirmed')));
-  }
-  const run = async work => { note = ''; try { await work(); } catch (error) { note = error.message; } await draw().catch(failed); };
-  async function publish() {
-    await api('publish');
-    note = 'Published. Other businesses\' agents now see your rules and saved business facts.';
-  }
+  const publish = () => api('publish');
   async function testRun() {
-    const type = kind, made = await api('test', { type });
-    await draw();
+    const made = await api('test', { type: 'quote_request' });
+    view = await api('state');
     const request = view.requests.find(r => r.id === made.request_id) ?? view.requests[0];
-    lit = request.state;
-    note = request.offer ? `Test run: the offer went out at $${request.offer.terms.amount}. Press "They confirm" to finish it.` : 'Test run: the request is waiting on you. Press "Answer" to approve, counter or reject it.';
+    note = request.offer ? `Test done: an offer of $${request.offer.terms.amount} went out. It is in the Requests tab.` : 'Test done: the request is waiting for you in the Requests tab.';
   }
-  const confirmTest = request => run(async () => {
-    await api('act', { id: request.id, action: 'confirm', version: request.version, asCustomer: true, offerId: request.offer.offerId });
-    lit = 'confirmed';
-    note = 'The test customer confirmed.';
-  });
 
   // ---- Builder chat: request rules in plain words ----
   // Anything that is not about customer agents goes to the builder exactly as before.
@@ -259,8 +294,10 @@
       const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-6);
       const said = await api('command', { message: command, history }).catch(() => ({ mine: false }));
       following = said.mine;
+      about = said.mine ? 'requests' : 'workflow';
       if (said.mine) { offer(said); return said.reply; }
     }
+    about = 'workflow';
     return builder(command, options);
   };
 
@@ -270,7 +307,7 @@
     started = true;
     setMode('work');
     // The old page adds to its list when the AI answers or the account loads.
-    setInterval(() => { if (mode === 'work') { drawBuilds(); input.placeholder = 'Tell Rose what to automate…'; } }, 700);
+    setInterval(() => { if (mode === 'work') { drawSheet(); input.placeholder = 'Tell Rose what to automate…'; } }, 700);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   nav.addEventListener('click', () => setTimeout(() => { if (building() && mode === 'work') draw().catch(failed); }));
