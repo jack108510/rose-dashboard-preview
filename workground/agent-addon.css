@@ -71,5 +71,5 @@ body.wg2-only header.top{grid-template-columns:auto minmax(0,1fr) auto}
 .wg2-crumb a{color:#6d6259;text-decoration:none;font-weight:600}.wg2-crumb a:hover{color:#ff5722}
 .wg2-crumb-sep{color:#b3a79c}
 .wg2-crumb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#19130f;font-weight:720}
-.wg2-crumb-name:empty,.wg2-crumb-name:empty+*{display:none}
+.wg2-crumb:has(.wg2-crumb-name:empty) .wg2-crumb-sep{display:none}
 @media(max-width:620px){body.wg2-only header.top .brand span{display:none}.wg2-crumb{padding-left:12px}}
