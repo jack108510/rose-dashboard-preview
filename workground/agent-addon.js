@@ -109,190 +109,164 @@
   document.body.append(panel);
   new MutationObserver(placeCard).observe(document.getElementById('messages'), { childList: true });
 
-  // ---- The sheet: manage real automations and requests on graph paper ----
-  // Everything shown comes from the account. Buttons use the old page's own functions, so its checks still apply.
+  // ---- The sheet: this business's MCP server, its apps, and which calls are allowed ----
+  // The drawing is the server's own answer. The server refuses anything not allowed, whatever this page shows.
   const right = document.querySelector('aside.right'), app = document.querySelector('.app'), input = document.getElementById('commandInput');
   if (!right || !app || !input) return;
-  let mode = 'work', view = null, started = false, note = '', chosen = '', shown = '', drawnSteps = '', asked = false, turn = 0, drawing = false, trouble = '';
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  nav.querySelector('[data-section="Workflows"]')?.setAttribute('hidden', '');
+  let mode = 'work', view = null, server = null, started = false, note = '', trouble = '', loaded = false, linked = '', command = '';
+  const open = new Set(), filters = new Map();
   const SVG = 'http://www.w3.org/2000/svg';
   const wires = document.createElementNS(SVG, 'svg');
   wires.setAttribute('class', 'gp-wires');
   const says = el('span', { className: 'gp-says' });
   const rose = el('div', { className: 'gp-agent', hidden: true }, el('span', { className: 'gp-mark' }, el('img', { src: 'logos/wildrose.png', alt: '' })), says);
-  const head = el('div', { className: 'gp-head' }), steps = el('ol', { className: 'gp-steps' }), page = el('div', { className: 'gp-page' });
-  const sheet = el('div', { className: 'gp-sheet' }, wires, head, steps, page, rose);
-  const board = el('div', { className: 'ws gp', 'aria-label': 'Automations' }, sheet);
+  const hub = el('section', { className: 'ms-hub', 'aria-label': 'Your MCP server' }), apps = el('div', { className: 'ms-apps' });
+  const sheet = el('div', { className: 'gp-sheet' }, wires, el('div', { className: 'ms-grid' }, hub, apps), rose);
+  const board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
   const modeButton = (label, value) => button(label, () => setMode(value));
-  const workButton = modeButton('Automations', 'work'), widgetButton = modeButton('Widget', 'widget');
+  const workButton = modeButton('MCP server', 'work'), widgetButton = modeButton('Widget', 'widget');
   right.prepend(el('div', { className: 'ws-switch' }, workButton, widgetButton), board);
   const building = () => document.querySelector('.section-tab.active:not(.ra-tab)')?.dataset.section === 'Appearance';
 
-  const list = () => (typeof workflows === 'undefined' ? [] : window.uniqueWorkflows());
-  const lastRun = wf => workflowRunHistory.get(wf.id)?.[0];
-  const waiting = () => (view?.requests ?? []).filter(r => r.state === 'waiting_on_business');
-  const emails = () => (typeof emailApprovals === 'undefined' ? [] : emailApprovals.filter(e => e.status === 'pending'));
-
   const wait = ms => new Promise(done => setTimeout(done, ms));
-  function moveRose(x, y, text) {
-    rose.hidden = false;
-    rose.style.transform = `translate(${x}px,${y}px)`;
-    says.textContent = text;
-    rose.classList.toggle('flip', x + 60 + says.offsetWidth > board.clientWidth);
+  const run = async (op, body) => {
+    try { server = await api(op, body); trouble = ''; } catch (error) { trouble = error.message; }
+    drawServer();
+  };
+  const nameOf = toolkit => window.toolMeta(toolkit).name || toolkit;
+  // "GMAIL_FETCH_EMAILS" reads better as "Fetch emails" under the Gmail heading.
+  const callName = (tool, toolkit) => (tool.name && tool.name !== tool.slug ? tool.name : words(tool.slug.toLowerCase().replace(`${toolkit}_`, ''))).replace(/^./, c => c.toUpperCase());
+
+  function activityText(e) {
+    const slug = e.detail.split(':')[0], app = server.apps.find(a => a.tools?.some(t => t.slug === slug));
+    return app ? `${nameOf(app.toolkit)}: ${callName(app.tools.find(t => t.slug === slug), app.toolkit)}` : words(slug.toLowerCase());
   }
-  // Everything sits on the 20px squares of the paper.
-  const snap = n => Math.round(n / 20) * 20;
-  function place(items) {
-    const top = snap(head.offsetTop + head.offsetHeight + 30);
-    if (!items.length) { wires.replaceChildren(); sheet.style.height = ''; return; }
-    const wide = board.clientWidth, narrow = wide < 560, width = narrow ? wide - 60 : 280;
-    const tall = Math.max(160, Math.min(190, (board.clientHeight - top - 20) / items.length));
-    sheet.style.height = `${Math.max(board.clientHeight, snap(top + 20 + tall * items.length))}px`;
-    items.forEach((item, i) => {
-      const middle = wide / 2, x = narrow ? 20 : snap(i % 2 ? middle + 10 : middle - width - 10);
-      Object.assign(item.style, { left: `${x}px`, top: `${snap(top + tall * i)}px`, width: `${snap(width)}px` });
-    });
-    wires.replaceChildren(...items.slice(1).map((to, i) => {
-      const from = items[i], path = document.createElementNS(SVG, 'path');
-      const x1 = from.offsetLeft + from.offsetWidth / 2, y1 = from.offsetTop + from.offsetHeight, x2 = to.offsetLeft + to.offsetWidth / 2, y2 = to.offsetTop;
-      path.setAttribute('d', `M${x1} ${y1}V${snap((y1 + y2) / 2)}H${x2}V${y2}`);
-      path.setAttribute('pathLength', '1');
-      if (from.classList.contains('drawn') && to.classList.contains('drawn')) path.classList.add('drawn');
+  function drawHub() {
+    const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
+    const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
+    hub.replaceChildren(...[
+      el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'Your business'), el('span', {}, 'MCP server'))),
+      el('p', { className: `ms-status${server && !server.paused ? ' on' : ''}` }, el('i'), status),
+      server && el('p', {}, allowed ? `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.` : 'Agents cannot use any app calls yet.'),
+      trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble === 'Not found' ? 'The MCP server needs its update before it can list app calls.' : trouble),
+      server && el('div', { className: 'ra-row' }, button(server.paused ? 'Resume' : 'Pause all', () => run('pause', { paused: !server.paused })),
+        button('Add an agent', async () => {
+          try { command = `claude mcp add --transport http my-business ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Agent', apps: true })).key}"`; } catch (error) { trouble = error.message; }
+          await run('server');
+        }, true)),
+      command && el('div', { className: 'ms-key' }, el('p', {}, 'Paste this into Claude Code. The key is shown once, so copy it now.'), el('code', {}, command),
+        el('div', { className: 'ra-row' }, button('Copy', () => navigator.clipboard.writeText(command)), button('Done', () => { command = ''; drawServer(); }))),
+      server?.keys.length ? el('div', {}, el('h3', {}, 'Agents with a key'), el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, `${k.name}, ${k.apps ? 'can use allowed calls' : 'customer requests only'}, added ${window.timeAgo(k.createdAt)}`),
+        button('Remove', () => run('revoke', { key: k.id })))))) : null,
+      server?.activity.length ? el('div', {}, el('h3', {}, 'Recent calls'), el('ul', { className: 'ms-list' }, server.activity.map(e => el('li', { className: e.kind === 'agent_call' ? '' : 'gp-bad' },
+        el('span', {}, activityText(e), el('small', {}, `${{ agent_call: 'Used', blocked: 'Refused', failed_call: 'Failed' }[e.kind]} ${window.timeAgo(e.at)}`)))))) : null,
+    ].filter(Boolean));
+  }
+
+  const GROUPS = [['read', 'Only looks'], ['change', 'Adds or changes'], ['delete', 'Deletes']];
+  function setCalls(toolkit, calls, allowed) {
+    const risky = allowed && calls.filter(t => t.kind === 'delete');
+    if (risky?.length && !confirm(`Allow agents to delete things in ${nameOf(toolkit)}? This turns on: ${risky.slice(0, 5).map(t => callName(t, toolkit)).join(', ')}${risky.length > 5 ? ` and ${risky.length - 5} more` : ''}.`)) return drawServer();
+    return run('allow', { toolkit, tools: calls.map(t => t.slug), allowed });
+  }
+  function callRow(t, toolkit) {
+    return el('li', { className: t.allowed ? 'ms-call yes' : 'ms-call' },
+      el('button', { type: 'button', role: 'switch', 'aria-checked': String(t.allowed), title: t.description, onclick: () => setCalls(toolkit, [t], !t.allowed) },
+        el('i', { 'aria-hidden': 'true' }), el('span', {}, callName(t, toolkit)), el('small', {}, t.allowed ? 'Allowed' : 'Not allowed')));
+  }
+  function appCard({ toolkit, tools, error }) {
+    const card = el('section', { className: 'ms-app', 'aria-label': nameOf(toolkit) }), logo = el('span', { className: 'gp-icon' });
+    logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); // the old page's own helper, which escapes
+    const on = (tools ?? []).filter(t => t.allowed), all = open.has(toolkit);
+    card.dataset.app = toolkit;
+    card.classList.toggle('live', on.length > 0 && !server?.paused);
+    card.append(el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, tools ? `${on.length} of ${tools.length} calls allowed` : 'Connected'))));
+    if (!tools) { card.append(el('p', {}, error || (server && !server.appsReady ? 'Its calls appear once the MCP server has its Composio key. Agents cannot use this app yet.' : 'Its calls are not loaded. Agents cannot use this app yet.'))); return card; }
+    const reads = tools.filter(t => t.kind === 'read');
+    card.append(el('div', { className: 'ra-row' }, reads.some(t => !t.allowed) && button(`Allow all ${reads.length} that only look`, () => setCalls(toolkit, reads, true)),
+      on.length ? button('Block all', () => setCalls(toolkit, on, false)) : null));
+    const find = (filters.get(toolkit) ?? '').toLowerCase();
+    if (all && tools.length > 12) {
+      const search = el('input', { type: 'search', placeholder: `Find a ${nameOf(toolkit)} call`, 'aria-label': `Find a ${nameOf(toolkit)} call`, value: filters.get(toolkit) ?? '' });
+      search.oninput = () => { filters.set(toolkit, search.value); drawServer(); const again = apps.querySelector(`[data-app="${CSS.escape(toolkit)}"] input`); again?.focus(); again?.setSelectionRange(again.value.length, again.value.length); };
+      card.append(search);
+    }
+    for (const [kind, title] of GROUPS) {
+      const mine = tools.filter(t => t.kind === kind && (!all || !find || `${callName(t, toolkit)} ${t.slug}`.toLowerCase().includes(find))).sort((a, b) => b.allowed - a.allowed);
+      // Closed cards still show everything that is allowed.
+      const shown = all ? mine : mine.slice(0, Math.max(3, mine.filter(t => t.allowed).length));
+      if (shown.length) card.append(el('h4', {}, `${title} · ${mine.filter(t => t.allowed).length} of ${mine.length} allowed`), el('ul', { className: 'ms-calls' }, shown.map(t => callRow(t, toolkit))));
+    }
+    if (tools.length > 9) card.append(button(all ? 'Show fewer' : `Show all ${tools.length} calls`, () => { if (all) open.delete(toolkit); else open.add(toolkit); drawServer(); }));
+    return card;
+  }
+  function connectCard(connected) {
+    const go = (name, from) => {
+      const meta = window.toolMeta(name);
+      if (meta.slug === 'twilio') { trouble = 'Twilio cannot be added to the MCP server yet.'; return drawServer(); }
+      return window.startComposioConnect(meta, from);
+    };
+    const other = el('input', { placeholder: 'Another app, like QuickBooks', 'aria-label': 'Another app to connect' });
+    const add = button('Connect', () => other.value.trim() && go(other.value.trim(), add), true);
+    return el('section', { className: 'ms-app ms-add', 'aria-label': 'Connect an app' }, el('h3', {}, 'Connect an app'), el('p', {}, 'It joins the server with every call off until you allow it.'),
+      el('div', { className: 'ra-row' }, ['Gmail', 'Google Calendar', 'Google Sheets', 'Slack', 'HubSpot', 'Notion'].filter(n => !connected.includes(window.toolMeta(n).slug)).slice(0, 5).map(n => { const b = button(n, () => go(n, b)); return b; })),
+      el('div', { className: 'ra-row' }, other, add));
+  }
+  function wire() {
+    const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), wide = sheet.offsetWidth >= 560;
+    wires.replaceChildren(...(wide ? [...apps.querySelectorAll('.ms-app:not(.ms-add)')] : []).map(card => {
+      const to = card.getBoundingClientRect(), path = document.createElementNS(SVG, 'path');
+      const x1 = from.right - box.left, y1 = from.top - box.top + 40, x2 = to.left - box.left, y2 = to.top - box.top + 40;
+      path.setAttribute('d', `M${x1} ${y1}H${x1 + 20}V${y2}H${x2}`);
+      path.setAttribute('class', card.classList.contains('live') ? 'live' : '');
       return path;
     }));
   }
-
-  // ---- what one automation can do next ----
-  function connect(slug, from, wf) {
-    if (slug === 'twilio') return window.openWorkflowDetail(wf); // Twilio needs its own form, which the details window has
-    return window.startComposioConnect(window.toolMeta(slug), from);
-  }
-  function nextAction(wf) {
-    // The old card decides which step comes next; its button is pressed from here.
-    const main = window.buildWorkflowCard(wf, true).querySelector('.wf-detail-focus .workflow-actions button');
-    if (!main) return null;
-    const d = main.dataset, settingsStep = 'workflowOpenSetup' in d || 'workflowSampleSend' in d || 'workflowSampleConfirm' in d;
-    const go = button(main.textContent.trim(), () => {
-      if (d.workflowConnect) return connect(d.workflowConnect, go, wf);
-      if (!settingsStep) return main.click();
-      window.openWorkflowDetail(wf);
-      if ('workflowOpenSetup' in d) window.setWorkflowDetailView(document.querySelector('#workflowDetailDialog .workflow-card'), 'settings');
-    }, !wf.active);
-    go.disabled = main.disabled;
-    return go;
-  }
-  function drawHead(wf) {
-    const chip = (id, label, tone, count) => el('button', { type: 'button', className: chosen === id ? 'gp-chip on' : 'gp-chip', 'aria-pressed': String(chosen === id), onclick: () => { chosen = id; refresh(); } },
-      tone && el('i', { className: `gp-dot ${tone}` }), label, count ? el('b', {}, String(count)) : null);
-    const mail = emails().length;
-    const chips = el('nav', { className: 'gp-chips', 'aria-label': 'Automations' },
-      list().map(w => chip(w.id, window.workflowDisplayTitle(w), window.workflowStatus(w).tone)),
-      chip('requests', 'Customer requests', '', waiting().length),
-      mail ? el('button', { type: 'button', className: 'gp-chip', onclick: () => window.showSection('Workflows') }, 'Emails to approve', el('b', {}, String(mail))) : null,
-      el('button', { type: 'button', className: 'gp-chip', onclick: () => { input.value = ''; input.focus(); } }, '+ New'));
-    if (!wf) return head.replaceChildren(chips);
-    const status = window.workflowStatus(wf), run = lastRun(wf), bad = run && ['failed', 'error'].includes(run.status), saved = workflowNotes.get(wf.id);
-    head.replaceChildren(chips,
-      el('div', { className: 'gp-bar' },
-        el('div', { className: 'gp-about' }, el('strong', {}, status.label), el('span', {}, status.next),
-          run ? el('span', { className: bad ? 'gp-bad' : '' }, `Last run ${bad ? 'failed' : words(run.status)} ${window.timeAgo(run.finishedAt || run.startedAt)}${bad && run.error ? `: ${String(run.error).slice(0, 140)}` : ''}`) : null,
-          saved ? el('span', {}, String(saved)) : null),
-        el('div', { className: 'gp-do' }, nextAction(wf), button('Settings', () => window.openWorkflowDetail(wf)), button('Delete', () => window.deleteWorkflow(wf)))));
-  }
-
-  function stepsOf(wf) {
-    const nodes = wf.nodes?.length ? wf.nodes : [['Trigger', 'New Rose lead', 'trigger'], ['Rose AI', 'Decide next step', 'ai'], [wf.tool || 'App', 'Run the action', 'app']];
-    return nodes.map((n, i) => {
-      const name = window.wfNodeName(n), type = window.wfNodeType(n);
-      const kind = type === 'trigger' || i === 0 ? 'trigger' : type === 'ai' || /^rose/i.test(name) ? 'rose' : 'app';
-      const meta = kind === 'app' ? window.toolMeta(n.app || name) : null;
-      return { kind, label: kind === 'trigger' ? 'When' : kind === 'rose' ? 'Rose' : meta.name || name, text: window.wfNodeDesc(n) || name, slug: meta?.slug, only: n.when === 'hot_lead' ? n.conditionLabel || 'Urgent leads only' : '' };
-    });
-  }
-  const icon = step => {
-    const box = el('span', { className: 'gp-icon' });
-    if (step.kind === 'rose') box.append(el('img', { src: 'logos/wildrose.png', alt: '' }));
-    else if (step.kind === 'app') box.innerHTML = window.workflowLogoHtml(step.slug, step.label); // the old page's own helper, which escapes
-    else box.innerHTML = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.2 2 4 13.6h6.6L9.4 22 20 9.8h-6.9L13.2 2Z"/></svg>';
-    return box;
-  };
-  function footOf(step, wf) {
-    if (step.kind !== 'app' || !step.slug) return step.only ? el('small', {}, step.only) : null;
-    if (!isConnected(step.slug)) { const go = button(`Connect ${step.label}`, () => connect(step.slug, go, wf)); return go; }
-    const ran = lastRun(wf)?.steps?.find(s => window.toolMeta(s.provider).slug === step.slug), bad = ran && ['failed', 'error'].includes(ran.status);
-    return el('small', { className: bad ? 'gp-bad' : '' }, [ran ? `Last run: ${words(ran.status)}${bad && ran.reason ? `, ${String(ran.reason).slice(0, 80)}` : ''}` : 'Connected', step.only].filter(Boolean).join(' · '));
-  }
-  async function drawSteps(wf, byRose) {
-    const mine = turn += 1, plan = stepsOf(wf), gone = () => mine !== turn || mode !== 'work';
-    const items = plan.map(step => el('li', { className: `gp-step gp-${step.kind}${byRose ? '' : ' drawn'}` }, icon(step), el('div', {}, el('b', {}, step.label),
-      el('button', { type: 'button', className: 'gp-text', title: 'Open settings', onclick: () => window.openWorkflowDetail(wf) }, step.text), footOf(step, wf))));
-    steps.replaceChildren(...items);
+  async function joined(toolkit) {
+    const card = apps.querySelector(`[data-app="${CSS.escape(toolkit)}"]`);
+    if (!card || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    card.classList.add('new');
+    card.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    const box = sheet.getBoundingClientRect(), at = card.getBoundingClientRect();
+    says.textContent = `Added ${nameOf(toolkit)}. Choose what to allow`;
+    rose.hidden = false;
+    rose.classList.add('flip');
+    rose.style.transform = `translate(${at.right - box.left - 40}px,${at.top - box.top - 16}px)`;
+    await wait(4000);
     rose.hidden = true;
-    place(items);
-    drawing = byRose;
-    if (!byRose) return;
-    for (const [i, item] of items.entries()) {
-      wires.children[i - 1]?.classList.add('drawn');
-      moveRose(item.offsetLeft + item.offsetWidth - 26, item.offsetTop + item.offsetHeight - 14, i ? 'Adding the next step' : 'Building your automation');
-      if (sheet.offsetHeight > board.clientHeight) board.scrollTo({ top: item.offsetTop - board.clientHeight / 2, behavior: 'smooth' });
-      await wait(600); if (gone()) return;
-      item.classList.add('drawn');
-      await wait(450); if (gone()) return;
-    }
-    drawing = false;
-    rose.hidden = true;
-    board.scrollTo({ top: 0, behavior: 'smooth' });
   }
-
-  function drawRequestsPage() {
-    const rules = el('section', { className: 'ra-card ra-agent' }, el('h3', {}, 'Customer agents'));
-    const open = (view?.requests ?? []).filter(isOpen).sort((a, b) => (b.state === 'waiting_on_business') - (a.state === 'waiting_on_business'));
-    page.replaceChildren(
-      ...(trouble ? [el('p', { className: 'ra-card' }, trouble)] : open.length ? open.map(r => requestCard(r, draw)) : [el('p', { className: 'ra-card' }, 'Nothing is waiting. New requests show up here.')]), rules);
-    if (!trouble) agentCard(rules).catch(error => rules.append(el('p', {}, error.message)));
+  function drawServer() {
+    if (mode !== 'work') return;
+    const known = drawServer.known;
+    // When the server cannot answer, the connected apps are still drawn, with nothing claimed about their calls.
+    const list = server ? server.apps : connectedConnections.map(toolkit => ({ toolkit, tools: null }));
+    drawHub();
+    const typing = document.activeElement?.closest?.('.ms-add') && document.activeElement.value;
+    if (!typing || !apps.children.length) apps.replaceChildren(...list.map(appCard), connectCard(list.map(a => a.toolkit)));
+    wire();
+    if (!loaded) return;
+    const fresh = known && list.find(a => !known.has(a.toolkit));
+    drawServer.known = new Set(list.map(a => a.toolkit));
+    if (fresh) joined(fresh.toolkit);
   }
-
-  // Redraws only what changed, so a half-typed answer is not wiped by a background refresh.
-  function refresh() {
-    if (mode !== 'work' || !board.clientWidth) return;
-    const all = list(), known = refresh.known, fresh = asked && known && all.find(w => !known.has(w.id));
-    refresh.known = new Set(all.map(w => w.id));
-    if (fresh) chosen = fresh.id;
-    if (chosen !== 'requests' && !all.some(w => w.id === chosen)) chosen = all[0]?.id ?? 'none';
-    const wf = all.find(w => w.id === chosen);
-    const now = JSON.stringify([chosen, trouble, all.map(w => [w.id, w.title, w.active, w.testing, window.workflowStatus(w)]), waiting().length, emails().length, wf && [workflowNotes.get(wf.id), lastRun(wf), stepsOf(wf), stepsOf(wf).map(s => s.slug && isConnected(s.slug))],
-      chosen === 'requests' && view?.requests.map(r => [r.id, r.version])]);
-    if (now === shown) return;
-    shown = now;
-    drawHead(wf);
-    if (wf) {
-      page.replaceChildren();
-      const plan = JSON.stringify([wf.id, stepsOf(wf)]);
-      const byRose = !calm.matches && asked && (fresh || (drawnSteps && JSON.parse(drawnSteps)[0] === wf.id && drawnSteps !== plan));
-      if (byRose || drawnSteps !== plan || !drawing) drawSteps(wf, byRose);
-      else place([...steps.children]); // while Rose is drawing, let her finish
-      drawnSteps = plan;
-      if (wf.testing) moveRose(30, head.offsetTop + head.offsetHeight - 4, 'Testing. Nothing is sent to customers');
-      return;
-    }
-    turn += 1; drawing = false; drawnSteps = ''; rose.hidden = true;
-    steps.replaceChildren(); place([]);
-    if (chosen === 'requests') drawRequestsPage();
-    else page.replaceChildren(el('div', { className: 'gp-empty' }, el('h2', {}, 'No automations yet'), el('p', {}, 'Tell Rose on the left what should happen. She will build it here, and you can test it, turn it on and manage it from this page.')));
-  }
-  new ResizeObserver(() => { if (board.clientWidth) { if (steps.children.length) place([...steps.children]); else refresh(); } }).observe(board);
+  new ResizeObserver(wire).observe(sheet);
+  board.addEventListener('scroll', wire, { passive: true });
 
   function setMode(value) {
     mode = value;
     right.classList.toggle('ws-on', mode === 'work');
     workButton.classList.toggle('on', mode === 'work');
     widgetButton.classList.toggle('on', mode !== 'work');
-    shown = '';
-    if (mode === 'work') { refresh(); draw().catch(failed); }
+    if (mode === 'work') { drawServer(); draw().catch(failed); }
   }
-  // Automations still work when the request service does not answer.
-  const failed = error => { trouble = error.message; refresh(); };
-  async function draw() { view = await api('state'); trouble = ''; refresh(); }
+  const failed = error => { trouble = error.message; loaded = true; drawServer(); };
+  async function draw() {
+    view = await api('state');
+    server = await api('server');
+    trouble = ''; loaded = true;
+    drawServer();
+  }
   const settings = (change = {}) => {
     const p = view.business.policy, a = p.actions;
     return { paused: p.paused, quote: a.quote_request.enabled, booking: a.booking_request.enabled, callback: a.callback_request.enabled,
@@ -308,13 +282,14 @@
 
   // ---- Builder chat: request rules in plain words ----
   // Anything that is not about customer agents goes to the builder exactly as before.
-  const ABOUT = /\b(quot(e|es|ing)|bookings?|call ?backs?|requests?|agents?|chatgpt|claude|other business(es)?|waiting on me|(un)?pause|resume)\b/i;
+  const ABOUT = /\b(quot(e|es|ing)|bookings?|call ?backs?|requests?|agents?|chatgpt|claude|other business(es)?|waiting on me|(un)?pause|resume|allow|block|let|permissions?|access|tools?|mcp|server|read|send|delete|gmail|calendar|slack|sheets?)\b/i;
   const builder = window.runRoseLlm;
   let following = false;
   const LABEL = { quote: 'Accept quotes', booking: 'Accept bookings', callback: 'Accept callbacks', paused: 'Pause everything', maxAmount: 'Send listed prices up to', perDay: 'Most bookings a day' };
   const shownValue = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? (key === 'maxAmount' ? 'you decide each one' : 'no limit') : key === 'maxAmount' ? `$${value}` : value);
   function offer(said) {
-    if (!said.change && !said.step) return;
+    const access = said.access ?? [];
+    if (!said.change && !said.step && !access.length) return;
     const wait = setInterval(() => {
       const bubble = [...document.querySelectorAll('#messages .turn.assistant .bubble')].at(-1);
       if (!bubble || bubble.classList.contains('thinking') || bubble.classList.contains('typing') || !bubble.textContent.trim()) return;
@@ -327,9 +302,11 @@
         await draw().catch(failed);
       }, true);
       const parts = [];
+      if (access.length) parts.push(el('ul', {}, access.map(a => el('li', {}, `${nameOf(a.toolkit)}: ${a.allowed ? 'allow' : 'block'} ${a.tools.map(t => words(t.toLowerCase().replace(`${a.toolkit}_`, ''))).join(', ')}`))));
       if (said.change) parts.push(el('ul', {}, Object.entries(said.change).map(([key, value]) => el('li', {}, `${LABEL[key]}: ${shownValue(key, value)}`))));
       const row = el('div', { className: 'ra-row' });
-      if (said.change) row.append(go('Apply', async () => { view = await api('state'); await api('rules', settings(said.change)); }, () => (view.business.published ? 'Applied. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
+      if (access.length) row.append(go('Apply', async () => { for (const a of access) server = await api('allow', a); drawServer(); }, () => 'Applied. It is in effect now.'));
+      else if (said.change) row.append(go('Apply', async () => { view = await api('state'); await api('rules', settings(said.change)); }, () => (view.business.published ? 'Applied. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
       else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
       else row.append(go('Run a test', testRun, () => note));
       row.append(button('Not now', () => box.remove()));
@@ -345,10 +322,9 @@
       const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-6);
       const said = await api('command', { message: command, history }).catch(() => ({ mine: false }));
       following = said.mine;
-      if (said.mine) { chosen = 'requests'; refresh(); }
+      
       if (said.mine) { offer(said); return said.reply; }
     }
-    asked = true;
     return builder(command, options);
   };
 
@@ -358,11 +334,11 @@
     started = true;
     setMode('work');
     // The old page adds to its list when the AI answers or the account loads.
-    setInterval(() => { if (mode === 'work') { refresh(); input.placeholder = 'Tell Rose what to automate…'; } }, 700);
+    setInterval(() => { if (mode !== 'work') return; if (view?.ai && server) input.placeholder = 'Tell Rose what agents may do…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  // New requests, run results and emails to approve arrive while the page is open.
-  setInterval(() => { if (started && !document.hidden && building() && mode === 'work') { draw().catch(failed); window.loadWorkflowRuns(); window.loadEmailApprovals(); } }, 45_000);
+  // Shows new calls from agents while the page is open.
+  setInterval(() => { if (started && !document.hidden && building() && mode === 'work') { if (!hub.contains(document.activeElement) && !apps.contains(document.activeElement)) draw().catch(failed); } }, 45_000);
   nav.addEventListener('click', () => setTimeout(() => { if (building() && mode === 'work') draw().catch(failed); }));
   begin();
 })();
