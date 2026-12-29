@@ -109,6 +109,8 @@
   const heading = () => { const h = document.querySelector('#emptyState h1'); if (h && h.textContent !== 'What may agents do with your tools?') h.textContent = 'What may agents do with your tools?'; };
   new MutationObserver(heading).observe(document.getElementById('messages') ?? document.body, { childList: true, subtree: true, characterData: true });
   heading();
+  // The old page answers look-and-voice requests for its website widget before the chat sees them. 2.0 has no widget.
+  for (const name of ['isDirectThemeRequest', 'glassPickerRequest', 'isVoicePickerRequest']) if (typeof window[name] === 'function') window[name] = () => false;
   // The header reads as a path: Rose Workground / MCP servers › this server.
   const crumbName = el('span', { className: 'wg2-crumb-name' });
   document.querySelector('header.top .brand')?.after(el('nav', { className: 'wg2-crumb', 'aria-label': 'You are here' },
