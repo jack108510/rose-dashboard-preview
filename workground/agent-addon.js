@@ -106,7 +106,8 @@
   // 2.0 is only the Builder chat and the MCP server: no Requests, Settings or Workflows tabs, and no widget controls.
   document.body.classList.add('wg2-only');
   // The old page writes its widget heading whenever the chat is empty; this page asks about the server instead.
-  const heading = () => { const h = document.querySelector('#emptyState h1'); if (h && h.textContent !== 'What may agents do with your tools?') h.textContent = 'What may agents do with your tools?'; };
+  const heading = () => { const h = document.querySelector('#emptyState h1'); if (h && h.textContent !== 'What may agents do with your tools?') h.textContent = 'What may agents do with your tools?';
+    document.querySelectorAll('#messages .role').forEach(label => { if (label.textContent === 'Builder') label.textContent = 'Rose'; }); };
   new MutationObserver(heading).observe(document.getElementById('messages') ?? document.body, { childList: true, subtree: true, characterData: true });
   heading();
   // The old page answers look-and-voice requests for its website widget before the chat sees them. 2.0 has no widget.
@@ -293,7 +294,8 @@
   const empty = el('div', { className: 'ms-empty', hidden: true },
     el('h2', {}, 'Connect your first tool'),
     el('p', {}, 'Gmail, Google Calendar, Slack, Notion and more. Nothing is allowed until you switch it on, call by call.'),
-    button('Connect a tool', () => { opener.click(); }, true));
+    button('Connect a tool', () => { connecting = true; empty.hidden = true; opener.click(); }, true));
+  let connecting = false;
   sheet.append(empty);
   function wire() {
     const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), wide = sheet.offsetWidth >= 560;
@@ -325,7 +327,9 @@
     const list = server ? server.apps : connectedConnections.map(toolkit => ({ toolkit, tools: null }));
     // Nothing connected: blank paper.
     hub.hidden = !list.length && !server?.keys.length;
-    empty.hidden = !loaded || list.length > 0;
+    empty.hidden = !loaded || list.length > 0 || connecting;
+    // While the prompt is up it is the one way to connect, so the small button above stays out of the way.
+    opener.style.visibility = empty.hidden ? '' : 'hidden';
     drawHub();
     const fresh = loaded && known && list.find(a => !known.has(a.toolkit));
     if (fresh) editing.add(fresh.toolkit);
