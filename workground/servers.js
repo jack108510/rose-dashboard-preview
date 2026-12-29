@@ -64,8 +64,7 @@
     root.replaceChildren(el('div', { className: 'sv-inner' },
       el('header', { className: 'sv-head' },
         el('div', {}, el('p', { className: 'sv-kicker' }, 'Rose Workground 2.0'), el('h1', {}, 'Your MCP servers'),
-          el('p', {}, 'Each one has its own address, its own agent keys and its own allowed calls.')),
-        el('a', { className: 'ra-button', href: './' }, 'Current Workground')),
+          el('p', {}, 'Each one has its own address, its own agent keys and its own allowed calls.'))),
       trouble && el('p', { className: 'sv-bad', role: 'alert' }, trouble),
       !servers && !trouble && el('p', {}, 'Loading…'),
       servers && el('div', { className: 'sv-grid' }, ...servers.map(card), addCard())));

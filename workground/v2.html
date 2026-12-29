@@ -23,7 +23,7 @@
   const chosen = new URLSearchParams(location.search).get('server') || '';
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(chosen)) {
     const script = document.createElement('script');
-    script.src = 'servers.js?v=1';
+    script.src = 'servers.js?v=2';
     document.body.append(script);
     return;
   }
