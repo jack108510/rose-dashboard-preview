@@ -105,7 +105,10 @@
   if (!nav) return;
   // 2.0 is only the Builder chat and the MCP server: no Requests, Settings or Workflows tabs, and no widget controls.
   document.body.classList.add('wg2-only');
-  document.querySelector('header.top .brand')?.after(el('a', { className: 'ms-back ms-back-top', href: 'v2.html' }, '← All MCP servers'));
+  // The header reads as a path: Rose Workground / MCP servers › this server.
+  const crumbName = el('span', { className: 'wg2-crumb-name' });
+  document.querySelector('header.top .brand')?.after(el('nav', { className: 'wg2-crumb', 'aria-label': 'You are here' },
+    el('a', { href: 'v2.html' }, 'MCP servers'), el('span', { className: 'wg2-crumb-sep', 'aria-hidden': 'true' }, '›'), crumbName));
 
   // ---- The sheet: this business's MCP server, its apps, and which calls are allowed ----
   // The drawing is the server's own answer. The server refuses anything not allowed, whatever this page shows.
@@ -142,6 +145,7 @@
     return app ? `${nameOf(app.toolkit)}: ${callName(app.tools.find(t => t.slug === slug), app.toolkit)}` : words(slug.toLowerCase());
   }
   function drawHub() {
+    crumbName.textContent = server?.name || '';
     const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
     const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
     hub.replaceChildren(...[
