@@ -40,7 +40,11 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-apps{display:grid;gap:20px;min-width:0}
 .ms-app{border-color:#8a7a6e}.ms-app.live{border-color:#2f7d4f}.ms-app.new{box-shadow:0 0 0 3px rgba(255,87,34,.25)}
 .ms-app header{display:flex;gap:10px;align-items:center}.ms-app h3{margin:0;font-size:16px}.ms-app header span{color:#5d5148}.ms-app h4{margin:16px 0 4px;font-size:12.5px;color:#5d5148}
-.ms-app input{box-sizing:border-box;padding:8px 10px;border:1px solid rgba(25,19,15,.3);border-radius:4px;font:inherit;background:#fff}.ms-app>input{width:100%;margin-top:12px}.ms-app>.ra-button{margin-top:12px}.ms-add{border-style:dashed}.ms-add input{flex:1 1 160px;min-width:0}
+.ms-app input{box-sizing:border-box;padding:8px 10px;border:1px solid rgba(25,19,15,.3);border-radius:4px;font:inherit;background:#fff}.ms-app>input{width:100%;margin-top:12px}.ms-app>.ra-button{margin-top:12px}
+.ms-bar{display:none;position:absolute;top:0;left:20px;right:210px;height:56px;align-items:center;gap:10px;z-index:4}aside.right.ws-on>.ms-bar{display:flex}.ms-bar .ra-button{padding:7px 14px;white-space:nowrap}.ms-bar p{margin:0;font-size:12px;line-height:1.3}
+.ms-connect{display:flex;gap:8px;min-width:0}.ms-connect input{box-sizing:border-box;width:170px;min-width:0;padding:7px 10px;border:1px solid rgba(25,19,15,.3);border-radius:4px;font:inherit;font-size:13px;background:#fff}
+.ms-bar [hidden],.ms-hub[hidden]{display:none}
+.ms-bar button:focus-visible,.ms-bar input:focus-visible{outline:2px solid #ff5722;outline-offset:2px}
 .ms-calls{list-style:none;margin:0;padding:0}
 .ms-call button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;border:0;border-top:1px solid rgba(25,19,15,.09);background:none;font:inherit;color:#5d5148;text-align:left;cursor:pointer}
 .ms-call span{flex:1;min-width:0;overflow-wrap:anywhere}.ms-call small{flex:none;font-size:12px}

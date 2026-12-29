@@ -146,7 +146,7 @@
     const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
     const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
     hub.replaceChildren(...[
-      el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'Your business'), el('span', {}, 'MCP server'))),
+      el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'MCP server'), server?.name && el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status${server && !server.paused ? ' on' : ''}` }, el('i'), status),
       server && el('p', {}, allowed ? `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.` : 'Agents cannot use any app calls yet.'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble === 'Not found' ? 'The MCP server needs its update before it can list app calls.' : trouble),
@@ -201,20 +201,23 @@
     if (tools.length > 9) card.append(button(all ? 'Show fewer' : `Show all ${tools.length} calls`, () => { if (all) open.delete(toolkit); else open.add(toolkit); drawServer(); }));
     return card;
   }
-  function connectCard() {
-    const go = (name, from) => {
-      const meta = window.toolMeta(name);
-      if (meta.slug === 'twilio') { trouble = 'Twilio cannot be added to the MCP server yet.'; return drawServer(); }
-      return window.startComposioConnect(meta, from);
-    };
-    const other = el('input', { placeholder: 'App name', 'aria-label': 'Name of the app to connect' });
-    const add = button('Connect', () => other.value.trim() && go(other.value.trim(), add), true);
-    return el('section', { className: 'ms-app ms-add', 'aria-label': 'Connect an app' }, el('h3', {}, 'Connect an app'), el('p', {}, 'It joins the server with every call off until you allow it.'),
-      el('div', { className: 'ra-row' }, other, add));
-  }
+  // The one control that is always there. Everything on the paper itself is something really connected.
+  const toolName = el('input', { placeholder: 'Tool name', 'aria-label': 'Name of the tool to connect' });
+  const connect = button('Connect', async () => {
+    const meta = toolName.value.trim() && window.toolMeta(toolName.value.trim());
+    if (!meta) return toolName.focus();
+    if (meta.slug === 'twilio') { problem.textContent = 'Twilio cannot be added to the MCP server yet.'; return; }
+    problem.textContent = '';
+    return window.startComposioConnect(meta, connect);
+  }, true);
+  toolName.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); connect.click(); } });
+  const connectForm = el('div', { className: 'ms-connect', hidden: true }, toolName, connect);
+  const opener = button('Connect a tool', () => { opener.hidden = true; connectForm.hidden = false; toolName.focus(); });
+  const problem = el('p', { className: 'gp-bad', role: 'alert' });
+  board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem));
   function wire() {
     const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), wide = sheet.offsetWidth >= 560;
-    wires.replaceChildren(...(wide ? [...apps.querySelectorAll('.ms-app:not(.ms-add)')] : []).map(card => {
+    wires.replaceChildren(...(wide ? [...apps.querySelectorAll('.ms-app')] : []).map(card => {
       const to = card.getBoundingClientRect(), path = document.createElementNS(SVG, 'path');
       const x1 = from.right - box.left, y1 = from.top - box.top + 40, x2 = to.left - box.left, y2 = to.top - box.top + 40;
       path.setAttribute('d', `M${x1} ${y1}H${x1 + 20}V${y2}H${x2}`);
@@ -240,9 +243,10 @@
     const known = drawServer.known;
     // When the server cannot answer, the connected apps are still drawn, with nothing claimed about their calls.
     const list = server ? server.apps : connectedConnections.map(toolkit => ({ toolkit, tools: null }));
+    // Nothing connected: blank paper.
+    hub.hidden = !list.length && !server?.keys.length;
     drawHub();
-    const typing = document.activeElement?.closest?.('.ms-add') && document.activeElement.value;
-    if (!typing || !apps.children.length) apps.replaceChildren(...list.map(appCard), connectCard());
+    apps.replaceChildren(...list.map(appCard));
     wire();
     if (!loaded) return;
     const fresh = known && list.find(a => !known.has(a.toolkit));
