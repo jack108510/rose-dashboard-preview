@@ -115,7 +115,7 @@
   if (!right || !app || !input) return;
   nav.querySelector('[data-section="Workflows"]')?.setAttribute('hidden', '');
   let mode = 'work', view = null, server = null, started = false, note = '', trouble = '', loaded = false, linked = '', command = '';
-  const open = new Set(), filters = new Map();
+  const open = new Set(), filters = new Map(), advice = new Map();
   const SVG = 'http://www.w3.org/2000/svg';
   const wires = document.createElementNS(SVG, 'svg');
   wires.setAttribute('class', 'gp-wires');
@@ -176,6 +176,53 @@
       el('button', { type: 'button', role: 'switch', 'aria-checked': String(t.allowed), title: t.description, onclick: () => setCalls(toolkit, [t], !t.allowed) },
         el('i', { 'aria-hidden': 'true' }), el('span', {}, callName(t, toolkit)), el('small', {}, t.allowed ? 'Allowed' : 'Not allowed')));
   }
+  // Rose suggests, the owner decides: nothing is allowed until Allow is pressed.
+  async function suggest(toolkit) {
+    const a = advice.get(toolkit);
+    Object.assign(a, { busy: true, picks: null, error: '' });
+    drawServer();
+    try {
+      a.picks = (await api('recommend', { toolkit, goal: a.goal })).picks;
+      a.chosen = new Set(a.picks.map(p => p.slug));
+    } catch (error) { a.error = error.message; }
+    a.busy = false;
+    drawServer();
+  }
+  function adviceBox(toolkit, tools) {
+    const a = advice.get(toolkit), saved = server.suggests === 'saved', name = nameOf(toolkit);
+    const shut = () => { advice.delete(toolkit); drawServer(); };
+    const box = el('section', { className: 'ms-advice', 'aria-label': `Suggestions for ${name}` });
+    if (!saved) {
+      const goal = el('input', { type: 'text', value: a.goal, maxLength: 300, placeholder: 'e.g. answer customers and draft replies', id: `goal-${toolkit}` });
+      goal.oninput = () => { a.goal = goal.value; };
+      goal.onkeydown = event => { if (event.key === 'Enter' && !a.busy) suggest(toolkit); };
+      const ask = button(a.picks ? 'Suggest again' : 'Get suggestions', () => suggest(toolkit), !a.picks);
+      ask.disabled = a.busy;
+      box.append(el('label', { htmlFor: `goal-${toolkit}` }, `What should agents do with ${name}?`), goal,
+        el('small', {}, 'Optional. Leave it blank and Rose only suggests calls that look. It never suggests calls that delete.'), el('div', { className: 'ra-row' }, ask, !a.picks && button('Close', shut)));
+    }
+    if (a.busy) box.append(el('p', { role: 'status' }, 'Rose is reading the list…'));
+    if (a.error) box.append(el('p', { className: 'gp-bad', role: 'alert' }, a.error), saved && button('Close', shut) || '');
+    if (a.picks) {
+      const picks = a.picks.map(p => ({ ...p, call: tools.find(t => t.slug === p.slug) })).filter(p => p.call && !p.call.allowed);
+      if (saved) box.append(el('p', {}, 'Saved example. The AI is not connected in this test copy.'));
+      if (!picks.length) box.append(el('p', {}, 'Rose has nothing to suggest here.'));
+      const count = () => picks.filter(p => a.chosen.has(p.slug)).length;
+      const allow = button('', () => {
+        const calls = picks.filter(p => a.chosen.has(p.slug)).map(p => p.call);
+        advice.delete(toolkit);
+        return setCalls(toolkit, calls, true);
+      }, true);
+      const label = () => { allow.textContent = `Allow ${count()} ${count() === 1 ? 'call' : 'calls'}`; allow.disabled = !count(); };
+      label();
+      box.append(el('ul', {}, picks.map(p => {
+        const tick = el('input', { type: 'checkbox', checked: a.chosen.has(p.slug) });
+        tick.onchange = () => { if (tick.checked) a.chosen.add(p.slug); else a.chosen.delete(p.slug); label(); };
+        return el('li', {}, el('label', {}, tick, el('span', {}, el('b', {}, callName(p.call, toolkit)), p.call.kind !== 'read' && el('em', {}, 'Adds or changes'), el('small', {}, p.reason))));
+      })), el('div', { className: 'ra-row' }, picks.length ? allow : null, button('No thanks', shut)));
+    }
+    return box;
+  }
   function appCard({ toolkit, tools, error }) {
     const card = el('section', { className: 'ms-app', 'aria-label': nameOf(toolkit) }), logo = el('span', { className: 'gp-icon' });
     logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); // the old page's own helper, which escapes
@@ -185,8 +232,15 @@
     card.append(el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, tools ? `${on.length} of ${tools.length} calls allowed` : 'Connected'))));
     if (!tools) { card.append(el('p', {}, error || (server && !server.appsReady ? 'Its calls appear once the MCP server has its Composio key. Agents cannot use this app yet.' : 'Its calls are not loaded. Agents cannot use this app yet.'))); return card; }
     const reads = tools.filter(t => t.kind === 'read');
-    card.append(el('div', { className: 'ra-row' }, reads.some(t => !t.allowed) && button(`Allow all ${reads.length} that only look`, () => setCalls(toolkit, reads, true)),
+    const asks = server?.suggests && tools.some(t => !t.allowed);
+    card.append(el('div', { className: 'ra-row' }, asks && !advice.has(toolkit) && button('Suggest what to allow', () => {
+      advice.set(toolkit, { goal: '', picks: null, chosen: new Set(), busy: false, error: '' });
+      if (server.suggests === 'saved') return suggest(toolkit);
+      drawServer();
+      document.getElementById(`goal-${toolkit}`)?.focus();
+    }, true), reads.some(t => !t.allowed) && button(`Allow all ${reads.length} that only look`, () => setCalls(toolkit, reads, true)),
       on.length ? button('Block all', () => setCalls(toolkit, on, false)) : null));
+    if (asks && advice.has(toolkit)) card.append(adviceBox(toolkit, tools));
     const find = (filters.get(toolkit) ?? '').toLowerCase();
     if (all && tools.length > 12) {
       const search = el('input', { type: 'search', placeholder: `Find a ${nameOf(toolkit)} call`, 'aria-label': `Find a ${nameOf(toolkit)} call`, value: filters.get(toolkit) ?? '' });

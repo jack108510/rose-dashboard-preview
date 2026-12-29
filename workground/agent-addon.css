@@ -61,3 +61,6 @@ aside.right.ws-on{background:#fdfdf9}
 
 .ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
 .ms-back{display:inline-block;margin:0 0 12px;color:#5d5148;font-size:12px;font-weight:650;text-decoration:none}.ms-back:hover{color:#ff5722}
+.ms-advice{margin-top:12px;padding:12px;background:#fff6f1;border:1px solid #ffb59c;border-radius:4px}.ms-advice>label{display:block;margin-bottom:6px;font-weight:650}.ms-advice>input{width:100%}.ms-advice small{display:block;margin-top:4px;color:#5d5148;line-height:1.4}
+.ms-advice ul{list-style:none;margin:8px 0 0;padding:0}.ms-advice li+li{border-top:1px solid rgba(25,19,15,.09)}.ms-advice li label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.ms-advice li input{flex:none;width:16px;height:16px;margin:1px 0 0;accent-color:#c8430f}
+.ms-advice em{margin-left:8px;color:#a8230b;font-size:12px;font-style:normal;font-weight:650}.ms-advice button:disabled{opacity:.5;cursor:default}
