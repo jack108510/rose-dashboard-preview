@@ -9,7 +9,7 @@
   };
   const token = () => localStorage.getItem('wildroseDashboardToken') || '';
   const api = async (op, body = {}) => {
-    const res = await fetch(`${window.ROSE_AGENT_SERVICE || ''}/agent-api/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token()}` }, body: JSON.stringify(body) });
+    const res = await fetch(`${window.ROSE_AGENT_SERVICE || ''}/agent-api/${op}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token()}` }, body: JSON.stringify({ ...body, ...(window.ROSE_SERVER_ID ? { server: window.ROSE_SERVER_ID } : {}) }) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     return data;
@@ -146,13 +146,14 @@
     const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
     const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
     hub.replaceChildren(...[
+      el('a', { className: 'ms-back', href: 'v2.html' }, '← All MCP servers'),
       el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'MCP server'), server?.name && el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status${server && !server.paused ? ' on' : ''}` }, el('i'), status),
       server && el('p', {}, allowed ? `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.` : 'Agents cannot use any app calls yet.'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble === 'Not found' ? 'The MCP server needs its update before it can list app calls.' : trouble),
       server && el('div', { className: 'ra-row' }, button(server.paused ? 'Resume' : 'Pause all', () => run('pause', { paused: !server.paused })),
         button('Add an agent', async () => {
-          try { command = `claude mcp add --transport http my-business ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Agent', apps: true })).key}"`; } catch (error) { trouble = error.message; }
+          try { command = `claude mcp add --transport http ${(server.name || 'my-business').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business'} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Agent', apps: true })).key}"`; } catch (error) { trouble = error.message; }
           await run('server');
         }, true)),
       command && el('div', { className: 'ms-key' }, el('p', {}, 'Paste this into Claude Code. The key is shown once, so copy it now.'), el('code', {}, command),

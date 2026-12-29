@@ -60,3 +60,4 @@ aside.right.ws-on{background:#fdfdf9}
 @media(prefers-reduced-motion:reduce){.gp-agent,.ms-call i::after{transition:none}}
 
 .ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
+.ms-back{display:inline-block;margin:0 0 12px;color:#5d5148;font-size:12px;font-weight:650;text-decoration:none}.ms-back:hover{color:#ff5722}

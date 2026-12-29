@@ -6,9 +6,11 @@
 <meta name="robots" content="noindex">
 <title>Rose Workground 2.0</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f0e8;color:#19130f;font:16px system-ui,sans-serif}</style>
+<link rel="stylesheet" href="servers.css?v=1">
 </head>
 <body>
 <p id="status" role="status">Opening Workground 2.0…</p>
+<main id="servers" hidden></main>
 <script>
 // Workground 2.0 is the current Workground page plus the customer-agent add-on.
 // It loads index.html each time rather than keeping a copy, so the two cannot drift apart.
@@ -17,13 +19,21 @@
     location.replace('../login.html?next=workground/v2.html');
     return;
   }
+  // Without a server named, this page lists the account's MCP servers first.
+  const chosen = new URLSearchParams(location.search).get('server') || '';
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(chosen)) {
+    const script = document.createElement('script');
+    script.src = 'servers.js?v=1';
+    document.body.append(script);
+    return;
+  }
   try {
     const res = await fetch('index.html', { cache: 'no-cache' });
     if (!res.ok) throw new Error(res.status);
     const page = await res.text();
     const end = page.lastIndexOf('</body>');
     if (end < 0) throw new Error('unexpected page');
-    const addon = '<link rel="stylesheet" href="agent-addon.css?v=7"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com"<\/script><script src="agent-addon.js?v=7"><\/script>';
+    const addon = `<link rel="stylesheet" href="agent-addon.css?v=8"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com";window.ROSE_SERVER_ID=${JSON.stringify(chosen)}<\/script><script src="agent-addon.js?v=8"><\/script>`;
     document.open();
     document.write((page.slice(0, end) + addon + page.slice(end)).replace('<title>Rose Workground</title>', '<title>Rose Workground 2.0</title>'));
     document.close();
