@@ -201,16 +201,15 @@
     if (tools.length > 9) card.append(button(all ? 'Show fewer' : `Show all ${tools.length} calls`, () => { if (all) open.delete(toolkit); else open.add(toolkit); drawServer(); }));
     return card;
   }
-  function connectCard(connected) {
+  function connectCard() {
     const go = (name, from) => {
       const meta = window.toolMeta(name);
       if (meta.slug === 'twilio') { trouble = 'Twilio cannot be added to the MCP server yet.'; return drawServer(); }
       return window.startComposioConnect(meta, from);
     };
-    const other = el('input', { placeholder: 'Another app, like QuickBooks', 'aria-label': 'Another app to connect' });
+    const other = el('input', { placeholder: 'App name', 'aria-label': 'Name of the app to connect' });
     const add = button('Connect', () => other.value.trim() && go(other.value.trim(), add), true);
     return el('section', { className: 'ms-app ms-add', 'aria-label': 'Connect an app' }, el('h3', {}, 'Connect an app'), el('p', {}, 'It joins the server with every call off until you allow it.'),
-      el('div', { className: 'ra-row' }, ['Gmail', 'Google Calendar', 'Google Sheets', 'Slack', 'HubSpot', 'Notion'].filter(n => !connected.includes(window.toolMeta(n).slug)).slice(0, 5).map(n => { const b = button(n, () => go(n, b)); return b; })),
       el('div', { className: 'ra-row' }, other, add));
   }
   function wire() {
@@ -243,7 +242,7 @@
     const list = server ? server.apps : connectedConnections.map(toolkit => ({ toolkit, tools: null }));
     drawHub();
     const typing = document.activeElement?.closest?.('.ms-add') && document.activeElement.value;
-    if (!typing || !apps.children.length) apps.replaceChildren(...list.map(appCard), connectCard(list.map(a => a.toolkit)));
+    if (!typing || !apps.children.length) apps.replaceChildren(...list.map(appCard), connectCard());
     wire();
     if (!loaded) return;
     const fresh = known && list.find(a => !known.has(a.toolkit));
