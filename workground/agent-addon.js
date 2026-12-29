@@ -1,4 +1,4 @@
-// The only new screens in the old Workground: a Requests tab, and an agent card under Settings.
+// Workground 2.0 on top of the old Workground page: the Builder chat plus this business's MCP server. The old Requests tab and Settings card are no longer shown.
 // Text is always added as text, never as HTML: request details come from untrusted agents.
 (() => {
   const el = (tag, props = {}, ...kids) => {
@@ -103,11 +103,8 @@
 
   const nav = document.querySelector('nav.sections');
   if (!nav) return;
-  nav.querySelector('[data-section="Settings"]').before(tab);
-  // Before the old page's own handler, so it sets the mark on whichever tab was picked.
-  nav.addEventListener('click', event => { if (!event.target.closest('.ra-tab')) show(false); }, true);
-  document.body.append(panel);
-  new MutationObserver(placeCard).observe(document.getElementById('messages'), { childList: true });
+  // 2.0 is only the Builder chat and the MCP server: no Requests, Settings or Workflows tabs, and no widget controls.
+  document.body.classList.add('wg2-only');
 
   // ---- The sheet: this business's MCP server, its apps, and which calls are allowed ----
   // The drawing is the server's own answer. The server refuses anything not allowed, whatever this page shows.
@@ -115,7 +112,8 @@
   if (!right || !app || !input) return;
   nav.querySelector('[data-section="Workflows"]')?.setAttribute('hidden', '');
   let mode = 'work', view = null, server = null, started = false, note = '', trouble = '', loaded = false, linked = '', command = '';
-  const open = new Set(), filters = new Map(), advice = new Map();
+  // A tool's calls are listed only while it is being edited; connecting it starts that.
+  const editing = new Set(), open = new Set(), filters = new Map(), advice = new Map();
   const SVG = 'http://www.w3.org/2000/svg';
   const wires = document.createElementNS(SVG, 'svg');
   wires.setAttribute('class', 'gp-wires');
@@ -126,7 +124,7 @@
   const board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
   const modeButton = (label, value) => button(label, () => setMode(value));
   const workButton = modeButton('MCP server', 'work'), widgetButton = modeButton('Widget', 'widget');
-  right.prepend(el('div', { className: 'ws-switch' }, workButton, widgetButton), board);
+  right.prepend(board);
   const building = () => document.querySelector('.section-tab.active:not(.ra-tab)')?.dataset.section === 'Appearance';
 
   const wait = ms => new Promise(done => setTimeout(done, ms));
@@ -231,6 +229,17 @@
     card.classList.toggle('live', on.length > 0 && !server?.paused);
     card.append(el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, tools ? `${on.length} of ${tools.length} calls allowed` : 'Connected'))));
     if (!tools) { card.append(el('p', {}, error || (server && !server.appsReady ? 'Its calls appear once the MCP server has its Composio key. Agents cannot use this app yet.' : 'Its calls are not loaded. Agents cannot use this app yet.'))); return card; }
+    const name = nameOf(toolkit), header = card.querySelector('header');
+    const toggle = button(editing.has(toolkit) ? 'Done' : 'Edit', () => {
+      if (editing.has(toolkit)) { editing.delete(toolkit); open.delete(toolkit); filters.delete(toolkit); advice.delete(toolkit); } else editing.add(toolkit);
+      drawServer();
+      apps.querySelector(`[data-app="${CSS.escape(toolkit)}"] .ms-edit`)?.focus();
+    });
+    toggle.classList.add('ms-edit');
+    toggle.setAttribute('aria-expanded', String(editing.has(toolkit)));
+    toggle.setAttribute('aria-label', editing.has(toolkit) ? `Done editing ${name}` : `Edit what agents can do in ${name}`);
+    header.append(toggle);
+    if (!editing.has(toolkit)) return card;
     const reads = tools.filter(t => t.kind === 'read');
     const asks = server?.suggests && tools.some(t => !t.allowed);
     card.append(el('div', { className: 'ra-row' }, asks && !advice.has(toolkit) && button('Suggest what to allow', () => {
@@ -301,10 +310,11 @@
     // Nothing connected: blank paper.
     hub.hidden = !list.length && !server?.keys.length;
     drawHub();
+    const fresh = loaded && known && list.find(a => !known.has(a.toolkit));
+    if (fresh) editing.add(fresh.toolkit);
     apps.replaceChildren(...list.map(appCard));
     wire();
     if (!loaded) return;
-    const fresh = known && list.find(a => !known.has(a.toolkit));
     drawServer.known = new Set(list.map(a => a.toolkit));
     if (fresh) joined(fresh.toolkit);
   }
@@ -335,7 +345,7 @@
     const made = await api('test', { type: 'quote_request' });
     view = await api('state');
     const request = view.requests.find(r => r.id === made.request_id) ?? view.requests[0];
-    note = request.offer ? `Test done: an offer of $${request.offer.terms.amount} went out. It is in the Requests tab.` : 'Test done: the request is waiting for you in the Requests tab.';
+    note = request.offer ? `Test done: an offer of $${request.offer.terms.amount} went out. ` : 'Test done: the request is waiting for you.';
   }
 
   // ---- Builder chat: request rules in plain words ----
