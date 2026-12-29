@@ -47,6 +47,7 @@
         el('div', {}, el('dt', {}, 'Agents'), el('dd', {}, String(s.keys)))),
       el('p', { className: 'sv-meta' }, s.lastCall ? `Last used ${ago(s.lastCall)}` : 'Not used yet',
         s.waiting ? ` · ${plural(s.waiting, 'request')} waiting` : ''),
+      s.approvals ? el('p', { className: 'sv-wait' }, `${plural(s.approvals, 'call')} waiting for your approval`) : null,
       el('span', { className: 'sv-open' }, 'Open →'));
   }
   function addCard() {

@@ -153,12 +153,14 @@
   }
   function drawHub() {
     crumbName.textContent = server?.name || '';
-    const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
+    const calls = (server?.apps ?? []).flatMap(a => a.tools ?? []);
+    const allowed = calls.filter(t => modeOf(t) === 'allow').length, asked = calls.filter(t => modeOf(t) === 'ask').length;
     const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
     hub.replaceChildren(...[
       el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'MCP server'), server?.name && el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status${server && !server.paused ? ' on' : ''}` }, el('i'), status),
-      server && el('p', {}, allowed ? `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.` : 'Agents cannot use any app calls yet.'),
+      server && el('p', {}, allowed || asked ? [allowed && `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.`, asked && `${asked} more ${asked === 1 ? 'needs' : 'need'} your approval each time.`].filter(Boolean).join(' ') : 'Agents cannot use any app calls yet.'),
+      waitingBox(),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble === 'Not found' ? 'The MCP server needs its update before it can list app calls.' : trouble),
       server && el('div', { className: 'ra-row' }, button(server.paused ? 'Resume' : 'Pause all', () => run('pause', { paused: !server.paused })),
         button('Add an agent', async () => {
@@ -170,20 +172,77 @@
       server?.keys.length ? el('div', {}, el('h3', {}, 'Agents with a key'), el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, `${k.name}, ${k.apps ? 'can use allowed calls' : 'customer requests only'}, added ${window.timeAgo(k.createdAt)}`),
         button('Remove', () => run('revoke', { key: k.id })))))) : null,
       server?.activity.length ? el('div', {}, el('h3', {}, 'Recent calls'), el('ul', { className: 'ms-list' }, server.activity.map(e => el('li', { className: e.kind === 'agent_call' ? '' : 'gp-bad' },
-        el('span', {}, activityText(e), el('small', {}, `${{ agent_call: 'Used', blocked: 'Refused', failed_call: 'Failed' }[e.kind]} ${window.timeAgo(e.at)}`)))))) : null,
+        el('span', {}, activityText(e), el('small', {}, `${{ agent_call: 'Used', held: 'Waited for you', blocked: 'Refused', failed_call: 'Failed' }[e.kind]} ${window.timeAgo(e.at)}`)))))) : null,
     ].filter(Boolean));
   }
 
   const GROUPS = [['read', 'Only looks'], ['change', 'Adds or changes'], ['delete', 'Deletes']];
-  function setCalls(toolkit, calls, allowed) {
-    const risky = allowed && calls.filter(t => t.kind === 'delete');
-    if (risky?.length && !confirm(`Allow agents to delete things in ${nameOf(toolkit)}? This turns on: ${risky.slice(0, 5).map(t => callName(t, toolkit)).join(', ')}${risky.length > 5 ? ` and ${risky.length - 5} more` : ''}.`)) return drawServer();
-    return run('allow', { toolkit, tools: calls.map(t => t.slug), allowed });
+  // Each call has one of three settings. An older server only knows allowed or not.
+  const MODES = [['allow', 'Allow'], ['ask', 'Ask first'], ['block', 'Block']];
+  const modeOf = t => t.mode ?? (t.allowed ? 'allow' : 'block');
+  const RANK = { allow: 0, ask: 1, block: 2 };
+  function setCallMode(toolkit, calls, mode) {
+    const risky = mode === 'allow' && calls.filter(t => t.kind === 'delete');
+    if (risky?.length && !confirm(`Let agents delete things in ${nameOf(toolkit)} without asking you? This allows: ${risky.slice(0, 5).map(t => callName(t, toolkit)).join(', ')}${risky.length > 5 ? ` and ${risky.length - 5} more` : ''}. "Ask first" is safer.`)) return drawServer();
+    return run('mode', { toolkit, tools: calls.map(t => t.slug), mode });
   }
+  const setCalls = (toolkit, calls, allowed) => setCallMode(toolkit, calls, allowed ? 'allow' : 'block');
   function callRow(t, toolkit) {
-    return el('li', { className: t.allowed ? 'ms-call yes' : 'ms-call' },
-      el('button', { type: 'button', role: 'switch', 'aria-checked': String(t.allowed), title: t.description, onclick: () => setCalls(toolkit, [t], !t.allowed) },
-        el('i', { 'aria-hidden': 'true' }), el('span', {}, callName(t, toolkit)), el('small', {}, t.allowed ? 'Allowed' : 'Not allowed')));
+    const now = modeOf(t), label = callName(t, toolkit);
+    return el('li', { className: `ms-call ${now}` },
+      el('span', { title: t.description }, label),
+      el('div', { className: 'ms-modes', role: 'radiogroup', 'aria-label': `What agents may do: ${label}` },
+        MODES.map(([mode, text]) => el('button', { type: 'button', role: 'radio', 'aria-checked': String(now === mode), className: now === mode ? 'on' : '',
+          onclick: () => { if (now !== mode) setCallMode(toolkit, [t], mode); } }, text))));
+  }
+  // ---- Calls waiting for the owner ----
+  const STATES = { done: 'Approved and run', denied: 'You said no', expired: 'Nobody answered in time', failed: 'Approved, but the app refused it', running: 'Running…' };
+  const callTitle = a => {
+    const app = server?.apps.find(x => x.toolkit === a.toolkit), t = app?.tools?.find(x => x.slug === a.slug);
+    return `${nameOf(a.toolkit)}: ${t ? callName(t, a.toolkit) : words(a.slug.toLowerCase())}`;
+  };
+  // What the agent asked for, as text. It comes from an agent, so it is never treated as HTML.
+  const argLines = args => Object.entries(args ?? {}).slice(0, 8).map(([k, v]) => {
+    const text = typeof v === 'string' ? v : JSON.stringify(v);
+    return el('li', {}, el('b', {}, words(k)), ' ', text.length > 240 ? `${text.slice(0, 240)}…` : text);
+  });
+  const answering = new Set();
+  async function answer(a, approve) {
+    answering.add(a.id); drawServer();
+    try {
+      const out = await api('answer', { approval: a.id, approve });
+      server = out; trouble = out.answered?.state === 'failed' ? `${callTitle(a)}: ${out.answered.error}` : '';
+    } catch (error) { trouble = error.message; await refreshApprovals(); }
+    answering.delete(a.id); drawServer();
+  }
+  function waitingBox() {
+    const list = server?.approvals ?? [], waiting = list.filter(a => a.state === 'waiting'), recent = list.filter(a => a.state !== 'waiting').slice(0, 3);
+    if (!waiting.length && !recent.length) return null;
+    return el('section', { className: 'ms-waiting', 'aria-label': 'Waiting for you' },
+      waiting.length ? el('h3', {}, `Waiting for you · ${waiting.length}`) : el('h3', {}, 'Recent approvals'),
+      ...waiting.map(a => el('article', { className: 'ms-ask' },
+        el('p', { className: 'ms-ask-title' }, callTitle(a)),
+        el('ul', { className: 'ms-args' }, argLines(a.args)),
+        el('small', {}, `Asked ${window.timeAgo(a.createdAt)} · refused automatically if not answered by ${new Date(a.expiresAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`),
+        el('div', { className: 'ra-row' },
+          Object.assign(button('Approve', () => answer(a, true), true), { disabled: answering.has(a.id) }),
+          Object.assign(button('Deny', () => answer(a, false)), { disabled: answering.has(a.id) })))),
+      waiting.length && recent.length ? el('h3', {}, 'Recent') : null,
+      recent.length ? el('ul', { className: 'ms-list' }, recent.map(a => el('li', { className: ['done'].includes(a.state) ? '' : 'gp-bad' },
+        el('span', {}, callTitle(a), el('small', {}, `${STATES[a.state] ?? a.state} · ${window.timeAgo(a.createdAt)}`))))) : null);
+  }
+  // New waiting calls show up without a reload, and the tab title counts them.
+  const baseTitle = document.title;
+  async function refreshApprovals() {
+    if (!server) return;
+    try {
+      const { approvals } = await api('approvals');
+      const was = JSON.stringify(server.approvals ?? []);
+      server.approvals = approvals;
+      if (JSON.stringify(approvals) !== was && !hub.contains(document.activeElement)) drawHub();
+    } catch {}
+    const n = (server.approvals ?? []).filter(a => a.state === 'waiting').length;
+    document.title = n ? `(${n}) ${baseTitle}` : baseTitle;
   }
   // Rose suggests, the owner decides: nothing is allowed until Allow is pressed.
   async function suggest(toolkit) {
@@ -213,7 +272,7 @@
     if (a.busy) box.append(el('p', { role: 'status' }, 'Rose is reading the list…'));
     if (a.error) box.append(el('p', { className: 'gp-bad', role: 'alert' }, a.error), saved && button('Close', shut) || '');
     if (a.picks) {
-      const picks = a.picks.map(p => ({ ...p, call: tools.find(t => t.slug === p.slug) })).filter(p => p.call && !p.call.allowed);
+      const picks = a.picks.map(p => ({ ...p, call: tools.find(t => t.slug === p.slug) })).filter(p => p.call && modeOf(p.call) === 'block');
       if (saved) box.append(el('p', {}, 'Saved example. The AI is not connected in this test copy.'));
       if (!picks.length) box.append(el('p', {}, 'Rose has nothing to suggest here.'));
       const count = () => picks.filter(p => a.chosen.has(p.slug)).length;
@@ -235,10 +294,11 @@
   function appCard({ toolkit, tools, error }) {
     const card = el('section', { className: 'ms-app', 'aria-label': nameOf(toolkit) }), logo = el('span', { className: 'gp-icon' });
     logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); // the old page's own helper, which escapes
-    const on = (tools ?? []).filter(t => t.allowed), all = open.has(toolkit);
+    const on = (tools ?? []).filter(t => modeOf(t) !== 'block'), all = open.has(toolkit);
+    const nAllow = (tools ?? []).filter(t => modeOf(t) === 'allow').length, nAsk = on.length - nAllow;
     card.dataset.app = toolkit;
     card.classList.toggle('live', on.length > 0 && !server?.paused);
-    card.append(el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, tools ? `${on.length} of ${tools.length} calls allowed` : 'Connected'))));
+    card.append(el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, tools ? `${nAllow} allowed${nAsk ? `, ${nAsk} ask first` : ''} · ${tools.length} calls` : 'Connected'))));
     if (!tools) { card.append(el('p', {}, error || (server && !server.appsReady ? 'Its calls appear once the MCP server has its Composio key. Agents cannot use this app yet.' : 'Its calls are not loaded. Agents cannot use this app yet.'))); return card; }
     const name = nameOf(toolkit), header = card.querySelector('header');
     const toggle = button(editing.has(toolkit) ? 'Done' : 'Edit', () => {
@@ -251,15 +311,16 @@
     toggle.setAttribute('aria-label', editing.has(toolkit) ? `Done editing ${name}` : `Edit what agents can do in ${name}`);
     header.append(toggle);
     if (!editing.has(toolkit)) return card;
-    const reads = tools.filter(t => t.kind === 'read');
-    const asks = server?.suggests && tools.some(t => !t.allowed);
+    const reads = tools.filter(t => t.kind === 'read'), changes = tools.filter(t => t.kind !== 'read');
+    const asks = server?.suggests && tools.some(t => modeOf(t) === 'block');
     card.append(el('div', { className: 'ra-row' }, asks && !advice.has(toolkit) && button('Suggest what to allow', () => {
       advice.set(toolkit, { goal: '', picks: null, chosen: new Set(), busy: false, error: '' });
       if (server.suggests === 'saved') return suggest(toolkit);
       drawServer();
       document.getElementById(`goal-${toolkit}`)?.focus();
-    }, true), reads.some(t => !t.allowed) && button(`Allow all ${reads.length} that only look`, () => setCalls(toolkit, reads, true)),
-      on.length ? button('Block all', () => setCalls(toolkit, on, false)) : null));
+    }, true), reads.some(t => modeOf(t) !== 'allow') && button(`Allow all ${reads.length} that only look`, () => setCallMode(toolkit, reads, 'allow')),
+      changes.some(t => modeOf(t) === 'block') && button(`Ask first for all ${changes.length} that change things`, () => setCallMode(toolkit, changes.filter(t => modeOf(t) === 'block'), 'ask')),
+      on.length ? button('Block all', () => setCallMode(toolkit, on, 'block')) : null));
     if (asks && advice.has(toolkit)) card.append(adviceBox(toolkit, tools));
     const find = (filters.get(toolkit) ?? '').toLowerCase();
     if (all && tools.length > 12) {
@@ -268,10 +329,11 @@
       card.append(search);
     }
     for (const [kind, title] of GROUPS) {
-      const mine = tools.filter(t => t.kind === kind && (!all || !find || `${callName(t, toolkit)} ${t.slug}`.toLowerCase().includes(find))).sort((a, b) => b.allowed - a.allowed);
+      const mine = tools.filter(t => t.kind === kind && (!all || !find || `${callName(t, toolkit)} ${t.slug}`.toLowerCase().includes(find))).sort((a, b) => RANK[modeOf(a)] - RANK[modeOf(b)]);
       // Closed cards still show everything that is allowed.
-      const shown = all ? mine : mine.slice(0, Math.max(3, mine.filter(t => t.allowed).length));
-      if (shown.length) card.append(el('h4', {}, `${title} · ${mine.filter(t => t.allowed).length} of ${mine.length} allowed`), el('ul', { className: 'ms-calls' }, shown.map(t => callRow(t, toolkit))));
+      const used = mine.filter(t => modeOf(t) !== 'block').length;
+      const shown = all ? mine : mine.slice(0, Math.max(3, used));
+      if (shown.length) card.append(el('h4', {}, `${title} · ${used} of ${mine.length} on`), el('ul', { className: 'ms-calls' }, shown.map(t => callRow(t, toolkit))));
     }
     if (tools.length > 9) card.append(button(all ? 'Show fewer' : `Show all ${tools.length} calls`, () => { if (all) open.delete(toolkit); else open.add(toolkit); drawServer(); }));
     return card;
@@ -428,6 +490,8 @@
     setInterval(() => { if (mode !== 'work') return; input.placeholder = 'Tell Rose what agents may do with your tools…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  // Calls waiting for the owner are checked often: an agent is waiting on the answer.
+  setInterval(() => { if (started && !document.hidden && mode === 'work') refreshApprovals(); }, 8000);
   // Shows new calls from agents while the page is open.
   setInterval(() => { if (started && !document.hidden && building() && mode === 'work') { if (!hub.contains(document.activeElement) && !apps.contains(document.activeElement)) draw().catch(failed); } }, 45_000);
   nav.addEventListener('click', () => setTimeout(() => { if (building() && mode === 'work') draw().catch(failed); }));

@@ -29,3 +29,4 @@ button.sv-card:hover,button.sv-card:focus-visible{transform:translate(-2px,-2px)
 .ra-primary{background:#ff5722;border-color:#ff5722;color:#fff}
 .ra-button:disabled{opacity:.6}
 .sv-head>div{flex:1 1 300px;min-width:0}
+.sv-wait{margin:10px 0 0;padding:6px 10px;border-radius:4px;background:#fff1ea;color:#c8430f;font-weight:700}

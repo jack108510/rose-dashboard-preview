@@ -46,10 +46,6 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-bar [hidden],.ms-hub[hidden]{display:none}
 .ms-bar button:focus-visible,.ms-bar input:focus-visible{outline:2px solid #ff5722;outline-offset:2px}
 .ms-calls{list-style:none;margin:0;padding:0}
-.ms-call button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 0;border:0;border-top:1px solid rgba(25,19,15,.09);background:none;font:inherit;color:#5d5148;text-align:left;cursor:pointer}
-.ms-call span{flex:1;min-width:0;overflow-wrap:anywhere}.ms-call small{flex:none;font-size:12px}
-.ms-call i{flex:none;position:relative;width:30px;height:18px;border-radius:9px;background:#a79a90}.ms-call i::after{content:"";position:absolute;left:2px;top:2px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
-.ms-call.yes button{color:#19130f;font-weight:600}.ms-call.yes small{color:#256a42}.ms-call.yes i{background:#2f7d4f}.ms-call.yes i::after{transform:translateX(12px)}
 .gp button:focus-visible,.gp input:focus-visible{outline:2px solid #ff5722;outline-offset:2px}
 .sections [hidden]{display:none!important}
 .gp-agent{position:absolute;left:0;top:0;z-index:3;display:flex;align-items:center;gap:6px;pointer-events:none;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
@@ -57,7 +53,7 @@ aside.right.ws-on{background:#fdfdf9}
 .gp-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #ff5722}.gp-mark img{width:22px;height:22px;object-fit:contain}
 .gp-says{background:#c9410f;color:#fff;font-size:12px;font-weight:650;padding:5px 9px;border-radius:4px;white-space:nowrap}
 @media(max-width:1180px){.ms-grid{grid-template-columns:180px minmax(0,1fr);gap:28px}}
-@media(prefers-reduced-motion:reduce){.gp-agent,.ms-call i::after{transition:none}}
+@media(prefers-reduced-motion:reduce){.gp-agent{transition:none}}
 
 .ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
 .ms-back{display:inline-block;margin:0 0 12px;color:#5d5148;font-size:12px;font-weight:650;text-decoration:none}.ms-back:hover{color:#ff5722}
@@ -86,3 +82,23 @@ body.wg2-only .app:not(.page-mode) .composer textarea{min-height:60px!important;
 body.wg2-only #toast{left:calc(50vw + clamp(150px,13vw,190px))}
 body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
 }
+
+/* Three settings per call: Allow, Ask first, Block */
+.ms-call{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(25,19,15,.09);color:#5d5148}
+.ms-call>span{flex:1;min-width:0;overflow-wrap:anywhere}
+.ms-call.allow>span{color:#19130f;font-weight:600}.ms-call.ask>span{color:#19130f;font-weight:600}
+.ms-modes{flex:none;display:inline-flex;border:1px solid rgba(25,19,15,.22);border-radius:999px;padding:2px;background:#faf7f2}
+.ms-modes button{border:0;background:none;font:inherit;font-size:11.5px;font-weight:650;color:#6d6259;padding:4px 9px;border-radius:999px;cursor:pointer;white-space:nowrap}
+.ms-modes button:hover{color:#19130f}
+.ms-call.allow .ms-modes button.on{background:#2f7d4f;color:#fff}
+.ms-call.ask .ms-modes button.on{background:#ff5722;color:#fff}
+.ms-call.block .ms-modes button.on{background:#19130f;color:#fff}
+.ms-modes button:focus-visible{outline:2px solid #ff5722;outline-offset:1px}
+/* Calls waiting for the owner */
+.ms-waiting{margin-top:14px}.ms-waiting h3{margin:0 0 8px;color:#c8430f}
+.ms-ask{margin:0 0 10px;padding:12px;border:1.5px solid #ff5722;border-radius:4px;background:#fff6f1}
+.ms-ask-title{margin:0!important;font-weight:700;color:#19130f}
+.ms-args{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:4px;font-size:12.5px;overflow-wrap:anywhere}.ms-args b{color:#5d5148;font-weight:650}
+.ms-ask small{display:block;color:#5d5148;font-size:11.5px}
+.ms-ask .ra-row{margin-top:8px}.ms-ask .ra-button{padding:6px 14px;font-size:12px}
+.ms-ask .ra-button:disabled{opacity:.5}
