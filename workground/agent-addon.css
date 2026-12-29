@@ -75,3 +75,13 @@ body.wg2-only header.top{grid-template-columns:auto minmax(0,1fr) auto}
 @media(max-width:620px){body.wg2-only header.top .brand span{display:none}.wg2-crumb{padding-left:12px}}
 .ms-empty{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 40px));box-sizing:border-box;padding:24px;background:#fff;border:1.5px solid #19130f;border-radius:4px;box-shadow:6px 6px 0 rgba(25,19,15,.08);text-align:center;color:#19130f}
 .ms-empty[hidden]{display:none}.ms-empty h2{margin:0;font-size:20px}.ms-empty p{margin:8px 0 16px;color:#5d5148;font-size:13.5px;line-height:1.45}
+/* The chat is a side panel; the MCP server gets the room. */
+@media(min-width:901px){
+body.wg2-only .app:not(.page-mode){grid-template-columns:clamp(300px,26vw,380px) minmax(0,1fr)}
+body.wg2-only .app:not(.page-mode) .thread{padding:28px 20px 16px}
+body.wg2-only .app:not(.page-mode) .empty h1{font-size:30px;line-height:1.08;letter-spacing:-.03em}
+body.wg2-only .app:not(.page-mode) .composer-wrap{padding:0 14px 14px!important}
+body.wg2-only .app:not(.page-mode) .composer{border-radius:18px}
+body.wg2-only .app:not(.page-mode) .composer textarea{min-height:60px!important;padding:14px 16px 6px!important;font-size:14px}
+body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
+}
