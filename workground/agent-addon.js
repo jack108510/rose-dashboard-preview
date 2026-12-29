@@ -105,6 +105,10 @@
   if (!nav) return;
   // 2.0 is only the Builder chat and the MCP server: no Requests, Settings or Workflows tabs, and no widget controls.
   document.body.classList.add('wg2-only');
+  // The old page writes its widget heading whenever the chat is empty; this page asks about the server instead.
+  const heading = () => { const h = document.querySelector('#emptyState h1'); if (h && h.textContent !== 'What may agents do with your tools?') h.textContent = 'What may agents do with your tools?'; };
+  new MutationObserver(heading).observe(document.getElementById('messages') ?? document.body, { childList: true, subtree: true, characterData: true });
+  heading();
   // The header reads as a path: Rose Workground / MCP servers › this server.
   const crumbName = el('span', { className: 'wg2-crumb-name' });
   document.querySelector('header.top .brand')?.after(el('nav', { className: 'wg2-crumb', 'aria-label': 'You are here' },
@@ -283,6 +287,12 @@
   const opener = button('Connect a tool', () => { opener.hidden = true; connectForm.hidden = false; toolName.focus(); });
   const problem = el('p', { className: 'gp-bad', role: 'alert' });
   board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem));
+  // A new server: say what to do first instead of showing blank paper.
+  const empty = el('div', { className: 'ms-empty', hidden: true },
+    el('h2', {}, 'Connect your first tool'),
+    el('p', {}, 'Gmail, Google Calendar, Slack, Notion and more. Nothing is allowed until you switch it on, call by call.'),
+    button('Connect a tool', () => { opener.click(); }, true));
+  sheet.append(empty);
   function wire() {
     const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), wide = sheet.offsetWidth >= 560;
     wires.replaceChildren(...(wide ? [...apps.querySelectorAll('.ms-app')] : []).map(card => {
@@ -313,6 +323,7 @@
     const list = server ? server.apps : connectedConnections.map(toolkit => ({ toolkit, tools: null }));
     // Nothing connected: blank paper.
     hub.hidden = !list.length && !server?.keys.length;
+    empty.hidden = !loaded || list.length > 0;
     drawHub();
     const fresh = loaded && known && list.find(a => !known.has(a.toolkit));
     if (fresh) editing.add(fresh.toolkit);
@@ -397,7 +408,9 @@
       
       if (said.mine) { offer(said); return said.reply; }
     }
-    return builder(command, options);
+    // 2.0 has no website widget, so the old widget builder is not used. Files still go to it: they become business knowledge.
+    if (options.approvedPlan || attached) return builder(command, options);
+    return 'Here I only look after this MCP server: which tools it connects and what agents may do with them. Try “let agents read Gmail but never send”, or use the switches on the right.';
   };
 
   // Start once the old page has accepted the sign-in.
@@ -406,7 +419,7 @@
     started = true;
     setMode('work');
     // The old page adds to its list when the AI answers or the account loads.
-    setInterval(() => { if (mode !== 'work') return; if (view?.ai && server) input.placeholder = 'Tell Rose what agents may do…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
+    setInterval(() => { if (mode !== 'work') return; input.placeholder = 'Tell Rose what agents may do with your tools…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // Shows new calls from agents while the page is open.
