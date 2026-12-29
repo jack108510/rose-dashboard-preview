@@ -105,6 +105,7 @@
   if (!nav) return;
   // 2.0 is only the Builder chat and the MCP server: no Requests, Settings or Workflows tabs, and no widget controls.
   document.body.classList.add('wg2-only');
+  document.querySelector('header.top .brand')?.after(el('a', { className: 'ms-back ms-back-top', href: 'v2.html' }, '← All MCP servers'));
 
   // ---- The sheet: this business's MCP server, its apps, and which calls are allowed ----
   // The drawing is the server's own answer. The server refuses anything not allowed, whatever this page shows.
@@ -144,7 +145,6 @@
     const allowed = (server?.apps ?? []).flatMap(a => a.tools ?? []).filter(t => t.allowed).length;
     const status = !server ? 'Not reachable' : server.paused ? 'Paused' : 'On';
     hub.replaceChildren(...[
-      el('a', { className: 'ms-back', href: 'v2.html' }, '← All MCP servers'),
       el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server?.name || 'MCP server'), server?.name && el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status${server && !server.paused ? ' on' : ''}` }, el('i'), status),
       server && el('p', {}, allowed ? `Agents with a key can use ${allowed} app ${allowed === 1 ? 'call' : 'calls'}.` : 'Agents cannot use any app calls yet.'),
