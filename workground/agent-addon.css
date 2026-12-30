@@ -102,6 +102,10 @@ body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
 .ms-ask small{display:block;color:#5d5148;font-size:11.5px}
 .ms-ask .ra-row{margin-top:8px}.ms-ask .ra-button{padding:6px 14px;font-size:12px}
 .ms-ask .ra-button:disabled{opacity:.5}
+/* Chat: what a proposal covers, and quick answers. */
+.ra-calls{margin-top:8px;font-size:13px}.ra-offer .ra-calls ul{margin:4px 0;font-size:13px;line-height:1.5}.ra-calls em{margin-left:6px;color:#a8230b;font-size:11.5px;font-style:normal;font-weight:650}.ra-calls summary{cursor:pointer;color:#5d5148}
+.ra-choices{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:7px 13px;border-radius:14px;font-size:12.5px;line-height:1.35;text-align:left;white-space:normal}
+.ms-args{max-height:220px;overflow:auto}
 
 /* Rose's review of a whole tool */
 .ms-review{margin-top:12px}.ms-review>h4{margin:0 0 4px!important;font-size:14px!important;color:#19130f!important}

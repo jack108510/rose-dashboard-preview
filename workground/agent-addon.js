@@ -247,9 +247,9 @@
     return `${nameOf(a.toolkit)}: ${t ? callName(t, a.toolkit) : words(a.slug.toLowerCase())}`;
   };
   // What the agent asked for, as text. It comes from an agent, so it is never treated as HTML.
-  const argLines = args => Object.entries(args ?? {}).slice(0, 8).map(([k, v]) => {
+  const argLines = args => Object.entries(args ?? {}).map(([k, v]) => {
     const text = typeof v === 'string' ? v : JSON.stringify(v);
-    return el('li', {}, el('b', {}, words(k)), ' ', text.length > 240 ? `${text.slice(0, 240)}…` : text);
+    return el('li', {}, el('b', {}, words(k)), ' ', text);
   });
   const answering = new Set();
   async function answer(a, approve) {
@@ -472,54 +472,67 @@
     note = request.offer ? `Test done: an offer of $${request.offer.terms.amount} went out. ` : 'Test done: the request is waiting for you.';
   }
 
-  // ---- Builder chat: request rules in plain words ----
-  // Anything that is not about customer agents goes to the builder exactly as before.
-  const ABOUT = /\b(quot(e|es|ing)|bookings?|call ?backs?|requests?|agents?|chatgpt|claude|other business(es)?|waiting on me|(un)?pause|resume|allow|block|let|permissions?|access|tools?|mcp|server|read|send|delete|gmail|calendar|slack|sheets?)\b/i;
+  // ---- The chat: every message goes to Rose, who answers and proposes. Nothing changes until a button is pressed. ----
   const builder = window.runRoseLlm;
-  let following = false;
   const LABEL = { quote: 'Accept quotes', booking: 'Accept bookings', callback: 'Accept callbacks', paused: 'Pause everything', maxAmount: 'Send listed prices up to', perDay: 'Most bookings a day' };
   const shownValue = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? (key === 'maxAmount' ? 'you decide each one' : 'no limit') : key === 'maxAmount' ? `$${value}` : value);
+  const DOES = { allow: 'Allow', ask: 'Ask me first', block: 'Block' };
+  // The old page would answer some questions about tools itself, about its own widget. Here only Rose answers.
+  if (typeof window.handleToolManagementQuestion === 'function') window.handleToolManagementQuestion = async () => null;
+  const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
+  // The exact calls behind one proposal, so nothing is applied unseen.
+  function proposal(a) {
+    const known = server?.apps.find(x => x.toolkit === a.toolkit)?.tools ?? [];
+    const calls = a.tools.map(slug => known.find(t => t.slug === slug) ?? { slug, name: slug });
+    const row = t => el('li', {}, callName(t, a.toolkit), a.mode !== 'block' && t.kind === 'delete' && el('em', {}, 'Deletes'), a.mode !== 'block' && t.kind === 'change' && el('em', {}, 'Adds or changes'));
+    return el('div', { className: 'ra-calls' }, el('b', {}, `${DOES[a.mode]} in ${nameOf(a.toolkit)} (${calls.length})`), el('ul', {}, calls.slice(0, 6).map(row)),
+      calls.length > 6 && el('details', {}, el('summary', {}, `Show ${calls.length - 6} more`), el('ul', {}, calls.slice(6).map(row))));
+  }
   function offer(said) {
-    const access = said.access ?? [];
-    if (!said.change && !said.step && !access.length) return;
+    const access = said.access ?? [], choices = said.choices ?? [];
+    document.querySelectorAll('.ra-choices').forEach(x => x.remove()); // options from an earlier reply are out of date
+    if (!said.change && !said.step && !said.connect && !access.length && !choices.length) return;
     const wait = setInterval(() => {
       const bubble = [...document.querySelectorAll('#messages .turn.assistant .bubble')].at(-1);
       if (!bubble || bubble.classList.contains('thinking') || bubble.classList.contains('typing') || !bubble.textContent.trim()) return;
       clearInterval(wait);
-      const box = el('div', { className: 'builder-approval ra-offer' });
-      const finish = text => box.replaceChildren(el('small', { role: 'status' }, text));
-      const go = (label, work, done) => button(label, async () => {
-        box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-        try { await work(); finish(done()); } catch (error) { finish(`Not done: ${error.message}`); }
-        await draw().catch(failed);
-      }, true);
-      const parts = [];
-      if (access.length) parts.push(el('ul', {}, access.map(a => el('li', {}, `${nameOf(a.toolkit)}: ${a.allowed ? 'allow' : 'block'} ${a.tools.map(t => words(t.toLowerCase().replace(`${a.toolkit}_`, ''))).join(', ')}`))));
-      if (said.change) parts.push(el('ul', {}, Object.entries(said.change).map(([key, value]) => el('li', {}, `${LABEL[key]}: ${shownValue(key, value)}`))));
-      const row = el('div', { className: 'ra-row' });
-      if (access.length) row.append(go('Apply', async () => { for (const a of access) server = await api('allow', a); drawServer(); }, () => 'Applied. It is in effect now.'));
-      else if (said.change) row.append(go('Apply', async () => { view = await api('state'); await api('rules', settings(said.change)); }, () => (view.business.published ? 'Applied. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
-      else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
-      else row.append(go('Run a test', testRun, () => note));
-      row.append(button('Not now', () => box.remove()));
-      box.append(...parts, row);
-      bubble.append(box);
-      box.scrollIntoView({ block: 'nearest' });
+      const pick = choices.length && el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c))));
+      if (said.change || said.step || said.connect || access.length) {
+        const box = el('div', { className: 'builder-approval ra-offer' });
+        const finish = text => box.replaceChildren(el('small', { role: 'status' }, text));
+        const go = (label, work, done) => button(label, async () => {
+          box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+          try { await work(); finish(done()); } catch (error) { finish(`Not done: ${error.message}`); }
+          await draw().catch(failed);
+        }, true);
+        const row = el('div', { className: 'ra-row' });
+        if (access.length || said.change) row.append(go('Apply', async () => {
+          for (const a of access) server = await api('mode', a);
+          if (said.change) { view = await api('state'); await api('rules', settings(said.change)); }
+        }, () => (access.length || view.business.published ? 'Done. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
+        else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
+        else if (said.step === 'test') row.append(go('Run a test', testRun, () => note));
+        else row.append(button(`Connect ${window.toolMeta(said.connect)?.name || said.connect}`, () => { opener.click(); toolName.value = said.connect; connect.click(); box.remove(); }, true));
+        row.append(button('Not now', () => box.remove()));
+        box.append(...access.map(proposal), ...(said.change ? [el('ul', {}, Object.entries(said.change).map(([key, value]) => el('li', {}, `${LABEL[key]}: ${shownValue(key, value)}`)))] : []), row);
+        bubble.append(box);
+      }
+      if (pick) bubble.append(pick);
+      bubble.lastElementChild.scrollIntoView({ block: 'nearest' });
     }, 120);
     setTimeout(() => clearInterval(wait), 30_000);
   }
   if (typeof builder === 'function') window.runRoseLlm = async (command, options = {}) => {
     const attached = typeof pendingDocuments !== 'undefined' && pendingDocuments.length;
-    if (view?.ai && !options.approvedPlan && !attached && (following || ABOUT.test(command))) {
-      const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-6);
-      const said = await api('command', { message: command, history }).catch(() => ({ mine: false }));
-      following = said.mine;
-      
-      if (said.mine) { offer(said); return said.reply; }
-    }
-    // 2.0 has no website widget, so the old widget builder is not used. Files still go to it: they become business knowledge.
+    // Files still go to the old builder: they become business knowledge.
     if (options.approvedPlan || attached) return builder(command, options);
-    return 'Here I only look after this MCP server: which tools it connects and what agents may do with them. Try “let agents read Gmail but never send”, or use the switches on the right.';
+    const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10);
+    const names = Object.fromEntries((server?.apps ?? []).map(a => [a.toolkit, nameOf(a.toolkit)]));
+    try {
+      const said = await api('command', { message: command, history, names });
+      offer(said);
+      return said.reply || 'Rose did not answer that. Please send it again.';
+    } catch (error) { return `I could not answer just now: ${error.message}. Nothing was changed. You can still use Edit on each tool.`; }
   };
 
   // Start once the old page has accepted the sign-in.
