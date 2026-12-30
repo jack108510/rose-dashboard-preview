@@ -489,20 +489,23 @@
   const builder = window.runRoseLlm;
   const LABEL = { quote: 'Accept quotes', booking: 'Accept bookings', callback: 'Accept callbacks', paused: 'Pause everything', maxAmount: 'Send listed prices up to', perDay: 'Most bookings a day' };
   const shownValue = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? (key === 'maxAmount' ? 'you decide each one' : 'no limit') : key === 'maxAmount' ? `$${value}` : value);
-  const DOES = { allow: 'Allow', ask: 'Ask me first', block: 'Block' };
   // The old page would answer some questions about tools itself, about its own widget. Here only Rose answers.
   if (typeof window.handleToolManagementQuestion === 'function') window.handleToolManagementQuestion = async () => null;
   // Before the first message: one way in, once there is something to have ideas about.
   const ideas = el('div', { className: 'ra-ideas', hidden: true }, button('What do you suggest?', () => say('What do you suggest?')));
   document.getElementById('emptyState')?.append(ideas);
   const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
-  // The exact calls behind one proposal, so nothing is applied unseen.
-  function proposal(a) {
-    const known = server?.apps.find(x => x.toolkit === a.toolkit)?.tools ?? [];
-    const calls = a.tools.map(slug => known.find(t => t.slug === slug) ?? { slug, name: slug });
-    const row = t => el('li', {}, callName(t, a.toolkit), a.mode !== 'block' && t.kind === 'delete' && el('em', {}, 'Deletes'), a.mode !== 'block' && t.kind === 'change' && el('em', {}, 'Adds or changes'));
-    return el('div', { className: 'ra-calls' }, el('b', {}, `${DOES[a.mode]} in ${nameOf(a.toolkit)} (${calls.length})`), el('ul', {}, calls.slice(0, 6).map(row)),
-      calls.length > 6 && el('details', {}, el('summary', {}, `Show ${calls.length - 6} more`), el('ul', {}, calls.slice(6).map(row))));
+  // One proposal in plain words. The exact calls are one press away, and what matters is never hidden there:
+  // deleting is always said, and so is changing things without asking.
+  const HOW = { allow: 'On their own', ask: 'Ask you first', block: 'Never' };
+  function proposal(access) {
+    const calls = access.map(a => ({ ...a, list: a.tools.map(slug => server?.apps.find(x => x.toolkit === a.toolkit)?.tools?.find(t => t.slug === slug) ?? { slug, name: slug, kind: 'change' }) }));
+    const plain = a => a.label || (a.mode === 'block' ? 'Use these calls' : a.list.every(t => t.kind === 'read') ? 'Look things up' : a.list.every(t => t.kind === 'delete') ? 'Delete things' : 'Add or change things');
+    const total = calls.reduce((n, a) => n + a.list.length, 0), several = new Set(access.map(a => a.toolkit)).size > 1;
+    return [el('dl', { className: 'ra-plan' }, calls.map(a => el('div', { className: a.mode }, el('dt', {}, HOW[a.mode]),
+      el('dd', {}, several ? `${nameOf(a.toolkit)}: ${plain(a)}` : plain(a), a.mode !== 'block' && a.list.some(t => t.kind === 'delete') ? el('em', {}, 'Can delete') : a.mode === 'allow' && a.list.some(t => t.kind === 'change') && el('em', {}, 'Can change things'))))),
+    el('details', { className: 'ra-exact' }, el('summary', {}, total === 1 ? 'See the exact call' : `See all ${total} calls`),
+      calls.map(a => [el('b', {}, `${HOW[a.mode]}: ${nameOf(a.toolkit)}`), el('ul', {}, a.list.map(t => el('li', {}, callName(t, a.toolkit))))]).flat())];
   }
   function offer(said) {
     const access = ['allow', 'ask', 'block'].flatMap(m => (said.access ?? []).filter(a => a.mode === m)), choices = said.choices ?? [];
@@ -523,14 +526,15 @@
         }, true);
         const row = el('div', { className: 'ra-row' });
         if (access.length || said.change) row.append(go('Apply', async () => {
-          for (const a of access) server = await api('mode', a);
+          for (const { toolkit, tools, mode } of access) server = await api('mode', { toolkit, tools, mode });
           if (said.change) { view = await api('state'); await api('rules', settings(said.change)); }
         }, () => (access.length || view.business.published ? 'Done. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
         else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
         else if (said.step === 'test') row.append(go('Run a test', testRun, () => note));
         else row.append(button(`Connect ${window.toolMeta(said.connect)?.name || said.connect}`, () => { opener.click(); toolName.value = said.connect; connect.click(); box.remove(); }, true));
         row.append(button('Not now', () => box.remove()));
-        box.append(...access.map(proposal), ...(said.change ? [el('ul', {}, Object.entries(said.change).map(([key, value]) => el('li', {}, `${LABEL[key]}: ${shownValue(key, value)}`)))] : []), row);
+        const [plan, exact] = access.length ? proposal(access) : [];
+        box.append(...(plan ? [plan] : []), ...(said.change ? [el('ul', {}, Object.entries(said.change).map(([key, value]) => el('li', {}, `${LABEL[key]}: ${shownValue(key, value)}`)))] : []), row, ...(exact ? [exact] : []));
         bubble.append(box);
       }
       if (pick) bubble.append(pick);
