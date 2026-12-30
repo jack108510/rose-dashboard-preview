@@ -433,6 +433,7 @@
     empty.hidden = !loaded || list.length > 0 || connecting;
     // While the prompt is up it is the one way to connect, so the small button above stays out of the way.
     opener.style.visibility = empty.hidden ? '' : 'hidden';
+    ideas.hidden = !list.length;
     drawHub();
     const fresh = loaded && known && list.find(a => !known.has(a.toolkit));
     if (fresh) { editing.add(fresh.toolkit); if (fresh.tools && !fresh.tools.some(t => modeOf(t) !== 'block')) setTimeout(() => startReview(fresh.toolkit)); }
@@ -479,6 +480,9 @@
   const DOES = { allow: 'Allow', ask: 'Ask me first', block: 'Block' };
   // The old page would answer some questions about tools itself, about its own widget. Here only Rose answers.
   if (typeof window.handleToolManagementQuestion === 'function') window.handleToolManagementQuestion = async () => null;
+  // Before the first message: one way in, once there is something to have ideas about.
+  const ideas = el('div', { className: 'ra-ideas', hidden: true }, button('What do you suggest?', () => say('What do you suggest?')));
+  document.getElementById('emptyState')?.append(ideas);
   const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
   // The exact calls behind one proposal, so nothing is applied unseen.
   function proposal(a) {
@@ -489,7 +493,7 @@
       calls.length > 6 && el('details', {}, el('summary', {}, `Show ${calls.length - 6} more`), el('ul', {}, calls.slice(6).map(row))));
   }
   function offer(said) {
-    const access = said.access ?? [], choices = said.choices ?? [];
+    const access = ['allow', 'ask', 'block'].flatMap(m => (said.access ?? []).filter(a => a.mode === m)), choices = said.choices ?? [];
     document.querySelectorAll('.ra-choices').forEach(x => x.remove()); // options from an earlier reply are out of date
     if (!said.change && !said.step && !said.connect && !access.length && !choices.length) return;
     const wait = setInterval(() => {
@@ -499,10 +503,10 @@
       const pick = choices.length && el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c))));
       if (said.change || said.step || said.connect || access.length) {
         const box = el('div', { className: 'builder-approval ra-offer' });
-        const finish = text => box.replaceChildren(el('small', { role: 'status' }, text));
+        const finish = (text, more) => box.replaceChildren(...[el('small', { role: 'status' }, text), more && el('div', { className: 'ra-choices' }, button('What else do you suggest?', () => say('What else do you suggest?')))].filter(Boolean));
         const go = (label, work, done) => button(label, async () => {
           box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-          try { await work(); finish(done()); } catch (error) { finish(`Not done: ${error.message}`); }
+          try { await work(); finish(done(), access.length); } catch (error) { finish(`Not done: ${error.message}`); }
           await draw().catch(failed);
         }, true);
         const row = el('div', { className: 'ra-row' });
