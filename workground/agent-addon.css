@@ -107,11 +107,18 @@ body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
 .ra-choices{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:7px 13px;border-radius:14px;font-size:12.5px;line-height:1.35;text-align:left;white-space:normal}
 .ms-args{max-height:220px;overflow:auto}
 
-/* Rose's review of a whole tool */
-.ms-review{margin-top:12px}.ms-review>h4{margin:0 0 4px!important;font-size:14px!important;color:#19130f!important}
-.ms-review>p{margin:0 0 10px;color:#5d5148}
-.ms-review-busy{padding:14px;border:1px dashed #ff5722;border-radius:4px;background:#fff6f1;color:#c8430f!important;font-weight:650}
-.ms-review-group{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:9px 12px;border:1px solid rgba(25,19,15,.16);border-radius:4px;background:#faf7f2;font:inherit;color:#19130f;cursor:pointer;text-align:left}
-.ms-review-group b{flex:1}.ms-review-group span{color:#5d5148;font-size:12px}.ms-review-group i{font-style:normal;font-weight:700;width:14px;text-align:center}
-.ms-review-group.allow{border-left:4px solid #2f7d4f}.ms-review-group.ask{border-left:4px solid #ff5722}.ms-review-group.block{border-left:4px solid #19130f}
-.ms-review .ms-calls{margin:2px 0 4px}.ms-call>span small{display:block;font-weight:400;color:#7a6e65;font-size:11.5px}
+/* Rose's questions about a tool */
+.ms-review{margin-top:12px;padding:16px;border:1.5px solid #ff5722;border-radius:4px;background:#fffaf7}
+.ms-review-busy{margin:0!important;color:#c8430f!important;font-weight:650}
+.ms-q-count{margin:0!important;color:#c8430f;font-size:12px;font-weight:700;letter-spacing:.02em}
+.ms-review h4.ms-q{margin:6px 0 6px!important;font-size:19px!important;line-height:1.25;color:#19130f!important}
+.ms-q-calls{margin:0 0 12px!important;color:#6d6259;font-size:12.5px}
+.ms-q-answers{display:flex;flex-wrap:wrap;gap:8px}
+.ms-q-answers .ra-button{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;font-size:13.5px;background:#fff}
+.ms-q-answers .ra-button small{padding:2px 7px;border-radius:999px;background:#fff1ea;color:#c8430f;font-size:10.5px;font-weight:700}
+.ms-q-answers .ra-button.picked{border-color:#19130f;box-shadow:inset 0 0 0 1px #19130f}
+.ms-q-note{margin:10px 0 0!important;color:#6d6259;font-size:12px}
+.ms-q-nav{margin-top:14px}
+.ms-q-sum{list-style:none;margin:8px 0 12px;padding:0}.ms-q-sum li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(25,19,15,.1)}
+.ms-q-pill{flex:none;border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#fff}
+.ms-q-pill.yes{background:#2f7d4f}.ms-q-pill.ask{background:#ff5722}.ms-q-pill.no{background:#19130f}

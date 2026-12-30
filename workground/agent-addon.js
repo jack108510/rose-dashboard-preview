@@ -194,50 +194,62 @@
     const now = modeOf(t), label = callName(t, toolkit);
     return el('li', { className: `ms-call ${now}` }, el('span', { title: t.description }, label), modeControl(now, label, mode => setCallMode(toolkit, [t], mode)));
   }
-  // ---- Rose reviews every call of a tool; the owner checks and applies all at once ----
+  // ---- Rose asks a few questions about a newly connected tool; the answers become its settings ----
+  const ANSWERS = [['yes', 'Yes', 'allow'], ['ask', 'Ask me first each time', 'ask'], ['no', 'No', 'block']];
   const reviews = new Map();
   async function startReview(toolkit) {
-    const r = { busy: true, error: '', settings: null, choice: new Map(), shown: new Set(['allow', 'ask']), source: '' };
+    const r = { busy: true, error: '', questions: null, step: 0, answers: [], source: '', total: 0 };
     reviews.set(toolkit, r);
     editing.add(toolkit);
     drawServer();
     try {
-      const out = await api('review', { toolkit });
-      r.settings = out.settings; r.source = out.source;
-      for (const x of out.settings) r.choice.set(x.slug, x.mode);
-    } catch (error) { r.error = error.message === 'Not found' ? 'The MCP server needs its update before Rose can review tools.' : error.message; }
+      const out = await api('review', { toolkit, name: nameOf(toolkit) });
+      Object.assign(r, { questions: out.questions, source: out.source, total: out.total, answers: out.questions.map(q => q.suggest) });
+    } catch (error) { r.error = error.message === 'Not found' ? 'The MCP server needs its update before Rose can ask about tools.' : error.message; }
     r.busy = false;
     if (reviews.get(toolkit) === r) drawServer();
   }
-  async function applyReview(toolkit, tools) {
-    const r = reviews.get(toolkit), risky = tools.filter(t => t.kind === 'delete' && r.choice.get(t.slug) === 'allow');
-    if (risky.length && !confirm(`Let agents delete things in ${nameOf(toolkit)} without asking you? ${risky.length} ${risky.length === 1 ? 'call is' : 'calls are'} set to Allow.`)) return;
+  async function applyReview(toolkit) {
+    const r = reviews.get(toolkit), modes = {};
+    r.questions.forEach((q, i) => { const mode = ANSWERS.find(a => a[0] === r.answers[i])[2]; for (const slug of q.calls) modes[slug] = mode; });
     r.busy = true; drawServer();
-    try { server = await api('apply', { toolkit, modes: Object.fromEntries(r.choice) }); trouble = ''; reviews.delete(toolkit); }
+    try { server = await api('apply', { toolkit, modes }); trouble = ''; reviews.delete(toolkit); }
     catch (error) { r.busy = false; r.error = error.message; }
     drawServer();
   }
+  const answerText = key => ANSWERS.find(a => a[0] === key)[1];
   function reviewBox(toolkit, tools) {
-    const r = reviews.get(toolkit), name = nameOf(toolkit);
-    const box = el('section', { className: 'ms-review', 'aria-label': `Rose's review of ${name}` });
-    if (r.busy && !r.settings) return box.append(el('p', { role: 'status', className: 'ms-review-busy' }, `Rose is reading all ${tools.length} ${name} calls…`)), box;
-    if (r.error && !r.settings) return box.append(el('p', { className: 'gp-bad', role: 'alert' }, r.error), el('div', { className: 'ra-row' }, button('Try again', () => startReview(toolkit)), button('Close', () => { reviews.delete(toolkit); drawServer(); }))), box;
-    const byMode = mode => r.settings.filter(x => r.choice.get(x.slug) === mode);
-    box.append(el('h4', {}, `Rose's suggestion for all ${tools.length} ${name} calls`),
-      el('p', {}, r.source === 'ai' ? 'Check it, change anything, then apply it all at once. Nothing changes until you press Apply.' : 'Rose\'s AI is not available, so these come from simple rules: calls that look are allowed, calls that change things ask you first, calls that delete are blocked. Nothing changes until you press Apply.'));
-    for (const [mode, title] of MODES) {
-      const list = byMode(mode), open = r.shown.has(mode);
-      box.append(el('button', { type: 'button', className: `ms-review-group ${mode}`, 'aria-expanded': String(open), onclick: () => { if (open) r.shown.delete(mode); else r.shown.add(mode); drawServer(); } },
-        el('b', {}, title), el('span', {}, `${list.length} ${list.length === 1 ? 'call' : 'calls'}`), el('i', { 'aria-hidden': 'true' }, open ? '−' : '+')));
-      if (open && list.length) box.append(el('ul', { className: 'ms-calls' }, list.map(x => {
-        const t = tools.find(c => c.slug === x.slug), label = t ? callName(t, toolkit) : words(x.slug.toLowerCase());
-        return el('li', { className: `ms-call ${mode}` }, el('span', { title: t?.description ?? '' }, label, x.reason && el('small', {}, x.reason)),
-          modeControl(mode, label, next => { r.choice.set(x.slug, next); drawServer(); }));
-      })));
+    const r = reviews.get(toolkit), name = nameOf(toolkit), shut = () => { reviews.delete(toolkit); drawServer(); };
+    const box = el('section', { className: 'ms-review', 'aria-label': `Rose's questions about ${name}` });
+    if (r.busy && !r.questions) return box.append(el('p', { role: 'status', className: 'ms-review-busy' }, `Rose is looking through ${name}'s ${tools.length} calls…`)), box;
+    if (r.error && !r.questions) return box.append(el('p', { className: 'gp-bad', role: 'alert' }, r.error), el('div', { className: 'ra-row' }, button('Try again', () => startReview(toolkit)), button('Close', shut))), box;
+    const qs = r.questions, label = slug => { const t = tools.find(c => c.slug === slug); return t ? callName(t, toolkit) : words(slug.toLowerCase()); };
+    if (!qs.length) return box.append(el('p', {}, `Rose found nothing in ${name} that agents usually need. Everything stays blocked; use the list to turn on anything you want.`), button('OK', shut)), box;
+    // One question at a time.
+    if (r.step < qs.length) {
+      const q = qs[r.step];
+      box.append(el('p', { className: 'ms-q-count' }, `${name} · question ${r.step + 1} of ${qs.length}`),
+        el('h4', { className: 'ms-q' }, q.question),
+        el('p', { className: 'ms-q-calls' }, `${q.calls.length === 1 ? 'This is one call' : `This covers ${q.calls.length} calls`}: ${q.calls.slice(0, 4).map(label).join(', ')}${q.calls.length > 4 ? ` and ${q.calls.length - 4} more` : ''}.`),
+        el('div', { className: 'ms-q-answers' }, ANSWERS.filter(([key]) => key !== 'yes' || q.yesAllowed).map(([key, text]) =>
+          el('button', { type: 'button', className: `ra-button${r.answers[r.step] === key ? ' picked' : ''}`, onclick: () => { r.answers[r.step] = key; r.step += 1; drawServer(); } },
+            text, key === q.suggest ? el('small', {}, 'Rose suggests') : ''))),
+        !q.yesAllowed ? el('p', { className: 'ms-q-note' }, 'This deletes things, so agents can only do it with your approval each time.') : '',
+        el('div', { className: 'ra-row ms-q-nav' }, r.step > 0 && button('Back', () => { r.step -= 1; drawServer(); }), button('Not now', shut)));
+      return box;
     }
-    const apply = button(r.busy ? 'Applying…' : `Apply all ${tools.length}`, () => applyReview(toolkit, tools), true);
+    // Then a short summary to apply.
+    const covered = new Set(qs.flatMap(q => q.calls)), others = tools.filter(t => !covered.has(t.slug)), othersOn = others.filter(t => modeOf(t) !== 'block').length;
+    box.append(el('h4', { className: 'ms-q' }, `Here's what agents will be able to do in ${name}`),
+      el('ul', { className: 'ms-q-sum' }, qs.map((q, i) => el('li', {},
+        el('span', {}, q.question.replace(/^Do you want agents to /i, '').replace(/\?$/, '').replace(/^./, c => c.toUpperCase())),
+        el('button', { type: 'button', className: `ms-q-pill ${r.answers[i]}`, title: 'Change', onclick: () => { r.step = i; drawServer(); } }, answerText(r.answers[i]))))),
+      el('p', { className: 'ms-q-calls' }, othersOn ? `The other ${others.length} calls stay as they are (${othersOn} on). You can change any call later with Edit.` : `The other ${others.length} calls stay blocked. You can change any call later with Edit.`),
+      r.source === 'rules' ? el('p', { className: 'ms-q-calls' }, 'Rose\'s AI is not available, so these questions come from simple rules.') : '',
+      r.error ? el('p', { className: 'gp-bad', role: 'alert' }, r.error) : '');
+    const apply = button(r.busy ? 'Applying…' : 'Apply', () => applyReview(toolkit), true);
     apply.disabled = r.busy;
-    box.append(r.error ? el('p', { className: 'gp-bad', role: 'alert' }, r.error) : '', el('div', { className: 'ra-row' }, apply, button('Not now', () => { reviews.delete(toolkit); drawServer(); })));
+    box.append(el('div', { className: 'ra-row' }, apply, button('Back', () => { r.step = qs.length - 1; drawServer(); }), button('Not now', shut)));
     return box;
   }
   // ---- Calls waiting for the owner ----
@@ -359,7 +371,7 @@
     if (reviews.has(toolkit)) { card.append(reviewBox(toolkit, tools)); return card; }
     const reads = tools.filter(t => t.kind === 'read'), changes = tools.filter(t => t.kind !== 'read');
     const asks = server?.suggests && tools.some(t => modeOf(t) === 'block');
-    card.append(el('div', { className: 'ra-row' }, button('Review all calls with Rose', () => startReview(toolkit), true), reads.some(t => modeOf(t) !== 'allow') && button(`Allow all ${reads.length} that only look`, () => setCallMode(toolkit, reads, 'allow')),
+    card.append(el('div', { className: 'ra-row' }, button('Ask Rose what to allow', () => startReview(toolkit), true), reads.some(t => modeOf(t) !== 'allow') && button(`Allow all ${reads.length} that only look`, () => setCallMode(toolkit, reads, 'allow')),
       changes.some(t => modeOf(t) === 'block') && button(`Ask first for all ${changes.length} that change things`, () => setCallMode(toolkit, changes.filter(t => modeOf(t) === 'block'), 'ask')),
       on.length ? button('Block all', () => setCallMode(toolkit, on, 'block')) : null));
     if (asks && advice.has(toolkit)) card.append(adviceBox(toolkit, tools));
