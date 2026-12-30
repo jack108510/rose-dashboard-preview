@@ -102,3 +102,12 @@ body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
 .ms-ask small{display:block;color:#5d5148;font-size:11.5px}
 .ms-ask .ra-row{margin-top:8px}.ms-ask .ra-button{padding:6px 14px;font-size:12px}
 .ms-ask .ra-button:disabled{opacity:.5}
+
+/* Rose's review of a whole tool */
+.ms-review{margin-top:12px}.ms-review>h4{margin:0 0 4px!important;font-size:14px!important;color:#19130f!important}
+.ms-review>p{margin:0 0 10px;color:#5d5148}
+.ms-review-busy{padding:14px;border:1px dashed #ff5722;border-radius:4px;background:#fff6f1;color:#c8430f!important;font-weight:650}
+.ms-review-group{display:flex;align-items:center;gap:10px;width:100%;margin-top:8px;padding:9px 12px;border:1px solid rgba(25,19,15,.16);border-radius:4px;background:#faf7f2;font:inherit;color:#19130f;cursor:pointer;text-align:left}
+.ms-review-group b{flex:1}.ms-review-group span{color:#5d5148;font-size:12px}.ms-review-group i{font-style:normal;font-weight:700;width:14px;text-align:center}
+.ms-review-group.allow{border-left:4px solid #2f7d4f}.ms-review-group.ask{border-left:4px solid #ff5722}.ms-review-group.block{border-left:4px solid #19130f}
+.ms-review .ms-calls{margin:2px 0 4px}.ms-call>span small{display:block;font-weight:400;color:#7a6e65;font-size:11.5px}
