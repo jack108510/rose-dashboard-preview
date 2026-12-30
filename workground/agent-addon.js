@@ -230,9 +230,11 @@
       const q = qs[r.step];
       box.append(el('p', { className: 'ms-q-count' }, `${name} · question ${r.step + 1} of ${qs.length}`),
         el('h4', { className: 'ms-q' }, q.question),
-        el('p', { className: 'ms-q-calls' }, `${q.calls.length === 1 ? 'This is one call' : `This covers ${q.calls.length} calls`}: ${q.calls.slice(0, 4).map(label).join(', ')}${q.calls.length > 4 ? ` and ${q.calls.length - 4} more` : ''}.`),
+        el('p', { className: 'ms-q-calls' }, q.calls.length === 1 ? 'Covers 1 call · ' : `Covers ${q.calls.length} calls · `,
+          el('button', { type: 'button', className: 'ms-q-see', 'aria-expanded': String(Boolean(r.see)), onclick: () => { r.see = !r.see; drawServer(); } }, r.see ? 'Hide' : 'See which')),
+        r.see ? el('ul', { className: 'ms-q-list' }, q.calls.map(slug => el('li', {}, label(slug)))) : '',
         el('div', { className: 'ms-q-answers' }, ANSWERS.filter(([key]) => key !== 'yes' || q.yesAllowed).map(([key, text]) =>
-          el('button', { type: 'button', className: `ra-button${r.answers[r.step] === key ? ' picked' : ''}`, onclick: () => { r.answers[r.step] = key; r.step += 1; drawServer(); } },
+          el('button', { type: 'button', className: `ra-button${r.answers[r.step] === key ? ' picked' : ''}`, onclick: () => { r.answers[r.step] = key; r.step += 1; r.see = false; drawServer(); } },
             text, key === q.suggest ? el('small', {}, 'Rose suggests') : ''))),
         !q.yesAllowed ? el('p', { className: 'ms-q-note' }, 'This deletes things, so agents can only do it with your approval each time.') : '',
         el('div', { className: 'ra-row ms-q-nav' }, r.step > 0 && button('Back', () => { r.step -= 1; drawServer(); }), button('Not now', shut)));
