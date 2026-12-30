@@ -244,7 +244,7 @@
       el('ul', { className: 'ms-q-sum' }, qs.map((q, i) => el('li', {},
         el('span', {}, q.question.replace(/^Do you want agents to /i, '').replace(/\?$/, '').replace(/^./, c => c.toUpperCase())),
         el('button', { type: 'button', className: `ms-q-pill ${r.answers[i]}`, title: 'Change', onclick: () => { r.step = i; drawServer(); } }, answerText(r.answers[i]))))),
-      el('p', { className: 'ms-q-calls' }, othersOn ? `The other ${others.length} calls stay as they are (${othersOn} on). You can change any call later with Edit.` : `The other ${others.length} calls stay blocked. You can change any call later with Edit.`),
+      !others.length ? '' : el('p', { className: 'ms-q-calls' }, othersOn ? `The other ${others.length} calls stay as they are (${othersOn} on). You can change any call later with Edit.` : `The other ${others.length} calls stay blocked. You can change any call later with Edit.`),
       r.source === 'rules' ? el('p', { className: 'ms-q-calls' }, 'Rose\'s AI is not available, so these questions come from simple rules.') : '',
       r.error ? el('p', { className: 'gp-bad', role: 'alert' }, r.error) : '');
     const apply = button(r.busy ? 'Applying…' : 'Apply', () => applyReview(toolkit), true);
