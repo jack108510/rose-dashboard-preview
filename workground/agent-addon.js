@@ -93,7 +93,7 @@
     el('div', { className: 'ra-row' }, button('Copy', event => { navigator.clipboard.writeText(text).then(() => { event.target.textContent = 'Copied'; }, () => { event.target.textContent = 'Select and copy it'; }); })), hint && el('small', {}, hint));
   function infoView() {
     const name = server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business';
-    return [back('MCP server info'),
+    return [back('Server settings'),
       el('p', { className: 'wg2-jobs-lead' }, server.paused ? 'Paused. Customers\' agents cannot do anything here until you resume.' : server.published ? 'Open. Customers\' agents can reach it at this address.' : 'Not published yet. Customers\' agents can reach this address once you publish.'),
       copyBox('MCP address', server.endpoint, 'Give this to anyone whose agent should reach you.'),
       server.snippet && copyBox('Add to your website', server.snippet, 'Put it in your site\'s <head>. Agents that visit your site find this server from it.'),
@@ -349,7 +349,7 @@
     try { command = `claude mcp add --transport http ${slug} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Customer\'s agent' })).key}"`; } catch (error) { trouble = error.message; drawHub(); return; }
     await load();
   };
-  const barView = () => [button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused })), button('Connect a customer\'s agent', connectAgent, true)];
+  const barView = () => [button('Server settings', () => go('info')), button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused })), button('Connect a customer\'s agent', connectAgent, true)];
   function belowView() {
     const waiting = server.booking.bookings.filter(b => b.state === 'waiting'), coming = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).sort((a, b) => a.start - b.start), unsure = server.booking.bookings.filter(b => ['confirming', 'cancelling'].includes(b.state)), asks = waitingRequests();
     return [
