@@ -473,6 +473,7 @@
     server = await api('server');
     trouble = ''; loaded = true;
     drawServer();
+    if (started) loadJobs();
   }
   const settings = (change = {}) => {
     const p = view.business.policy, a = p.actions;
@@ -523,12 +524,13 @@
         const finish = (text, more) => box.replaceChildren(...[el('small', { role: 'status' }, text), more && el('div', { className: 'ra-choices' }, button('What else do you suggest?', () => say('What else do you suggest?')))].filter(Boolean));
         const go = (label, work, done) => button(label, async () => {
           box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-          try { await work(); finish(done(), access.length); } catch (error) { finish(`Not done: ${error.message}`); }
+          const forJob = job;
+          try { await work(); finish(done(), access.length); if (forJob && access.length) { box.append(agentMaker(forJob)); loadJobs(); } } catch (error) { finish(`Not done: ${error.message}`); }
           await draw().catch(failed);
         }, true);
         const row = el('div', { className: 'ra-row' });
         if (access.length || said.change) row.append(go('Apply', async () => {
-          for (const { toolkit, tools, mode } of access) server = await api('mode', { toolkit, tools, mode });
+          for (const { toolkit, tools, mode } of access) server = await api('mode', { toolkit, tools, mode, ...(job ? { job: job.id } : {}) });
           if (said.change) { view = await api('state'); await api('rules', settings(said.change)); }
         }, () => (access.length || view.business.published ? 'Done. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
         else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
@@ -551,19 +553,76 @@
     const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10);
     const names = Object.fromEntries((server?.apps ?? []).map(a => [a.toolkit, nameOf(a.toolkit)]));
     try {
-      const said = await api('command', { message: command, history, names });
+      const said = await api('command', { message: command, history, names, ...(job ? { job: job.id } : {}) });
       offer(said);
       return said.reply || 'Rose did not answer that. Please send it again.';
     } catch (error) { return `I could not answer just now: ${error.message}. Nothing was changed. You can still use Edit on each tool.`; }
   };
+
+  // ---- Jobs: the left side starts as a few jobs agents can do. Picking one opens Rose's chat about that job,
+  // and at the end an agent comes out that can do that job and nothing else (the server enforces it). ----
+  let job = null, jobs = [];
+  const thread = document.getElementById('messages'), left = thread?.parentElement;
+  const jobsPanel = el('section', { className: 'wg2-jobs', 'aria-label': 'Jobs for agents' });
+  const jobBar = el('div', { className: 'wg2-jobbar' });
+  if (left) { left.insertBefore(jobsPanel, thread); left.insertBefore(jobBar, thread); }
+  const slugName = text => (text || 'agent').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'agent';
+  function agentMaker(forJob) {
+    const box = el('div', { className: 'wg2-agent' });
+    const make = button(`Make the agent for "${forJob.title}"`, async () => {
+      make.disabled = true;
+      try {
+        const { key } = await api('key', { apps: true, job: forJob.id, name: forJob.title });
+        const line = `claude mcp add --transport http ${slugName(forJob.title)} ${server.endpoint} --header "Authorization: Bearer ${key}"`;
+        const code = el('code', {}, line);
+        box.replaceChildren(el('b', {}, 'Your agent is ready'), el('p', {}, `It can only ${forJob.title.toLowerCase()}, with the settings you applied. Run this in Claude Code to add it. The key is shown once.`), code,
+          el('div', { className: 'ra-row' }, button('Copy', async () => { await navigator.clipboard?.writeText(line).catch(() => {}); }, true)));
+        loadJobs();
+      } catch (error) { make.disabled = false; box.append(el('p', { className: 'gp-bad', role: 'alert' }, error.message)); }
+    }, true);
+    box.append(make);
+    return box;
+  }
+  function showJobs() {
+    job = null;
+    document.body.classList.add('wg2-picking');
+    const ready = j => (j.calls ? 2 : j.ready.length ? 1 : 0);
+    const sorted = [...jobs].sort((a, b) => ready(b) - ready(a));
+    const talked = thread && thread.querySelector('.turn');
+    jobsPanel.replaceChildren(
+      el('h1', {}, `What should agents do for ${server?.name || 'your business'}?`),
+      el('p', { className: 'wg2-jobs-lead' }, 'Pick a job. Rose sets up exactly what agents need for it, then makes an agent that can only do that job.'),
+      el('div', { className: 'wg2-job-grid' }, sorted.map(j => el('button', { type: 'button', className: `wg2-job${j.calls ? ' done' : ''}${j.ready.length ? '' : ' later'}`, onclick: () => pickJob(j) },
+        el('strong', {}, j.title), el('span', {}, j.line),
+        el('small', {}, j.calls ? `Set up · ${j.agents ? `${j.agents} agent${j.agents === 1 ? '' : 's'}` : 'no agent yet'}` : j.ready.length ? `Uses ${j.ready.map(nameOf).join(', ')}` : `Connect ${j.apps.slice(0, 2).map(nameOf).join(' or ')} first`)))),
+      el('div', { className: 'ra-row' }, button('Something else', () => openChat(null)), talked ? button('Back to the chat', () => openChat(null)) : ''));
+  }
+  function openChat(picked) {
+    job = picked;
+    document.body.classList.remove('wg2-picking');
+    jobBar.replaceChildren(button('‹ All jobs', showJobs), el('span', {}, picked ? picked.title : 'Talk to Rose'),
+      picked?.calls ? el('span', { className: 'wg2-jobbar-make' }, agentMaker(picked)) : '');
+    input.focus();
+  }
+  function pickJob(picked) {
+    openChat(picked);
+    say(`Help me set up agents to ${picked.title.toLowerCase()}.`);
+  }
+  async function loadJobs() {
+    try { jobs = (await api('jobs')).jobs; } catch { jobs = []; }
+    if (job) job = jobs.find(j => j.id === job.id) ?? job;
+    if (document.body.classList.contains('wg2-picking')) showJobs();
+  }
 
   // Start once the old page has accepted the sign-in.
   const begin = () => {
     if (started || !document.body.classList.contains('account-validated') || !building()) return;
     started = true;
     setMode('work');
+    document.body.classList.add('wg2-picking');
+    loadJobs();
     // The old page adds to its list when the AI answers or the account loads.
-    setInterval(() => { if (mode !== 'work') return; input.placeholder = 'Tell Rose what agents may do with your tools…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
+    setInterval(() => { if (mode !== 'work') return; input.placeholder = job ? `Tell Rose more about how to ${job.title.toLowerCase()}…` : 'Tell Rose what agents may do with your tools…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; draw().catch(failed); } }, 700);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   // Calls waiting for the owner are checked often: an agent is waiting on the answer.
