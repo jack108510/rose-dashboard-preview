@@ -1,202 +1,228 @@
-.ra-panel{position:fixed;inset:var(--ra-top,64px) 0 0 0;z-index:40;overflow:auto;background:#f6f0e8;padding:28px 20px 80px}
-.ra-panel[hidden]{display:none}
-.ra-inner{max-width:820px;margin:0 auto}
-.ra-card{background:#fbf7f0;border:1px solid rgba(25,19,15,.12);border-radius:18px;padding:18px 20px;margin:0 0 14px;color:#19130f;width:100%;flex:none}
-.ra-agent{margin:18px 0;font-size:13px}.ra-agent h3{margin:0 0 6px;font-size:18px}
-.ra-card label{display:block;margin:0 0 8px;font-size:13px}
-.ra-card input:not([type=checkbox]){display:block;max-width:280px;margin-top:4px;padding:9px 11px;border:1px solid rgba(25,19,15,.22);border-radius:10px;font:inherit;background:#fff}
+/* Workground 2.0: customers' agents on the left, the business's MCP server drawn on graph paper on the right.
+   Wildrose: ink #19130f, orange #ff5722, warm paper. */
+:root{--ink:#19130f;--ink-2:#5d5148;--ink-3:#8a7d73;--line:rgba(25,19,15,.12);--orange:#ff5722;--orange-d:#d9431a;--orange-t:#fff1ea;--green:#2f7d4f}
+
+/* ---- shared buttons ---- */
 .ra-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
-.ra-button{font:inherit;font-weight:650;font-size:13px;padding:9px 15px;border-radius:999px;border:1px solid rgba(25,19,15,.22);background:transparent;cursor:pointer;color:inherit}
-.ra-primary{background:#ff5722;border-color:#ff5722;color:#fff}
-.ra-out{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}
-.ra-message{color:#a8230b;font-weight:600}
+.ra-button{font:inherit;font-weight:650;font-size:13px;padding:9px 16px;border-radius:999px;border:1px solid rgba(25,19,15,.2);background:#fff;cursor:pointer;color:var(--ink);white-space:nowrap;transition:border-color .15s,background .15s,transform .15s}
+.ra-button:hover{border-color:var(--ink)}
+.ra-primary{background:var(--orange);border-color:var(--orange);color:#fff}
+.ra-primary:hover{background:var(--orange-d);border-color:var(--orange-d)}
+.ra-button:disabled{opacity:.5;cursor:default}
+.ra-button:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
 
-.ws-switch{position:absolute;top:12px;right:16px;z-index:5;display:flex;gap:4px;background:#fffaf5;border:1px solid rgba(25,19,15,.1);border-radius:999px;padding:3px}
-.ws-switch .ra-button{border:0;padding:6px 13px;font-size:12px}.ws-switch .ra-button.on{background:#19130f;color:#fff}
-aside.right{position:relative}
-.ws{display:none}
-aside.right.ws-on>.preview{display:none}
-aside.right.ws-on>.ws{display:block;overflow:auto;min-height:0;height:calc(100% - 56px);margin-top:56px;border-top:1px solid rgba(25,19,15,.12)}
-aside.right.ws-on{background:#fdfdf9}
-.gp{background:#fdfdf9;scrollbar-width:thin}
-.gp-sheet{position:relative;min-height:100%;overflow:clip;color:#19130f;
-  background-image:linear-gradient(rgba(62,124,170,.30) 1px,transparent 1px),linear-gradient(90deg,rgba(62,124,170,.30) 1px,transparent 1px),
-    linear-gradient(rgba(62,124,170,.13) 1px,transparent 1px),linear-gradient(90deg,rgba(62,124,170,.13) 1px,transparent 1px);
-  background-size:100px 100px,100px 100px,20px 20px,20px 20px}
-.gp-icon{flex:none;width:32px;height:32px;display:grid;place-items:center}.gp-icon img{width:28px;height:28px;object-fit:contain}.gp-icon svg{width:22px;height:22px}
-.gp-icon [hidden]{display:none}
-.gp-agent .gp-says{position:absolute;left:40px}.gp-agent.flip .gp-says{left:auto;right:40px}
-.gp .gp-bad{color:#a8230b;font-weight:650}
-.gp-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.gp-wires path{fill:none;stroke:#8a7a6e;stroke-width:1.75;stroke-dasharray:5 5}.gp-wires path.live{stroke:#2f7d4f;stroke-width:2.5;stroke-dasharray:none}
-.ms-grid{position:relative;display:grid;grid-template-columns:220px minmax(0,1fr);gap:40px;align-items:start;padding:20px 20px 40px}
-.ms-hub{position:sticky;top:20px;max-height:calc(100vh - 160px);overflow:auto;scrollbar-width:thin}
-.ms-hub,.ms-app{box-sizing:border-box;min-width:0;padding:16px;background:#fff;border:1.5px solid #19130f;border-radius:4px;font-size:13px}
-.ms-hub p,.ms-app p{margin:8px 0 0;line-height:1.45}.ms-hub h3{margin:18px 0 6px;font-size:13px}
-.ms-title{display:flex;gap:10px;align-items:center}.ms-title img{width:30px;height:30px;object-fit:contain}.ms-title h2{margin:0;font-size:17px;line-height:1.2;overflow-wrap:anywhere}.ms-title span{color:#5d5148}
-.ms-hub .ms-status{display:flex;align-items:center;gap:7px;font-weight:650}.ms-status i{width:9px;height:9px;border-radius:50%;background:#8a7a6e}.ms-status.on i{background:#2f7d4f}
-.ms-key code{display:block;margin-top:8px;padding:10px;background:#f4f1ec;border-radius:4px;font-size:11.5px;overflow-wrap:anywhere}
-.ms-list{list-style:none;margin:0;padding:0;display:grid;gap:7px}.ms-list li{display:flex;justify-content:space-between;align-items:center;gap:8px;overflow-wrap:anywhere}.ms-list span{min-width:0}.ms-list small{display:block;font-weight:400;color:#5d5148}.ms-list .ra-button{flex:none;white-space:nowrap}.ms-list .ra-button{padding:4px 9px;font-size:11.5px}
-.ms-apps{display:grid;gap:20px;min-width:0}
-.ms-app{border-color:#8a7a6e}.ms-app.live{border-color:#2f7d4f}.ms-app.new{box-shadow:0 0 0 3px rgba(255,87,34,.25)}
-.ms-app header{display:flex;gap:10px;align-items:center}.ms-app h3{margin:0;font-size:16px}.ms-app header span{color:#5d5148}.ms-app h4{margin:16px 0 4px;font-size:12.5px;color:#5d5148}
-.ms-app input{box-sizing:border-box;padding:8px 10px;border:1px solid rgba(25,19,15,.3);border-radius:4px;font:inherit;background:#fff}.ms-app>input{width:100%;margin-top:12px}.ms-app>.ra-button{margin-top:12px}
-.ms-bar{display:none;position:absolute;top:0;left:20px;right:20px;height:56px;align-items:center;gap:10px;z-index:4}aside.right.ws-on>.ms-bar{display:flex}.ms-bar .ra-button{padding:7px 14px;white-space:nowrap}.ms-bar p{margin:0;font-size:12px;line-height:1.3}
-.ms-connect{display:flex;gap:8px;min-width:0}.ms-connect input{box-sizing:border-box;width:170px;min-width:0;padding:7px 10px;border:1px solid rgba(25,19,15,.3);border-radius:4px;font:inherit;font-size:13px;background:#fff}
-.ms-bar [hidden],.ms-hub[hidden]{display:none}
-.ms-bar button:focus-visible,.ms-bar input:focus-visible{outline:2px solid #ff5722;outline-offset:2px}
-.ms-calls{list-style:none;margin:0;padding:0}
-.gp button:focus-visible,.gp input:focus-visible{outline:2px solid #ff5722;outline-offset:2px}
+/* ---- fitting into the old page ---- */
 .sections [hidden]{display:none!important}
-.gp-agent{position:absolute;left:0;top:0;z-index:3;display:flex;align-items:center;gap:6px;pointer-events:none;transition:transform .6s cubic-bezier(.3,.7,.2,1)}
-.gp-agent[hidden]{display:none}
-.gp-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:#fff;border:2px solid #ff5722}.gp-mark img{width:22px;height:22px;object-fit:contain}
-.gp-says{background:#c9410f;color:#fff;font-size:12px;font-weight:650;padding:5px 9px;border-radius:4px;white-space:nowrap}
-@media(max-width:1180px){.ms-grid{grid-template-columns:180px minmax(0,1fr);gap:28px}}
-@media(prefers-reduced-motion:reduce){.gp-agent{transition:none}}
-
-.ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
-.ms-back{display:inline-block;margin:0 0 12px;color:#5d5148;font-size:12px;font-weight:650;text-decoration:none}.ms-back:hover{color:#ff5722}
-.ms-advice{margin-top:12px;padding:12px;background:#fff6f1;border:1px solid #ffb59c;border-radius:4px}.ms-advice>label{display:block;margin-bottom:6px;font-weight:650}.ms-advice>input{width:100%}.ms-advice small{display:block;margin-top:4px;color:#5d5148;line-height:1.4}
-.ms-advice ul{list-style:none;margin:8px 0 0;padding:0}.ms-advice li+li{border-top:1px solid rgba(25,19,15,.09)}.ms-advice li label{display:flex;gap:10px;align-items:flex-start;padding:8px 0;cursor:pointer}.ms-advice li input{flex:none;width:16px;height:16px;margin:1px 0 0;accent-color:#c8430f}
-.ms-advice em{margin-left:8px;color:#a8230b;font-size:12px;font-style:normal;font-weight:650}.ms-advice button:disabled{opacity:.5;cursor:default}
 body.wg2-only .sections,body.wg2-only #workflowsTop,body.wg2-only #settingsTop,body.wg2-only #siteStatusPill,body.wg2-only #siteLiveSwitch,body.wg2-only #openWebsiteStarter,body.wg2-only #publishTop,body.wg2-only #draftChip,body.wg2-only #openGlassPicker,body.wg2-only #modeText,body.wg2-only #notificationWrap{display:none!important}
-.ms-app header>div{flex:1;min-width:0}.ms-app header .ms-edit{flex:none;padding:6px 14px;font-size:12px}
 body.wg2-only header.top{grid-template-columns:auto minmax(0,1fr) auto}
 .wg2-crumb{display:flex;align-items:center;gap:8px;min-width:0;padding-left:16px;border-left:1px solid rgba(25,19,15,.14);font-size:13.5px;white-space:nowrap}
-.wg2-crumb a{color:#6d6259;text-decoration:none;font-weight:600}.wg2-crumb a:hover{color:#ff5722}
+.wg2-crumb a{color:#6d6259;text-decoration:none;font-weight:600}.wg2-crumb a:hover{color:var(--orange)}
 .wg2-crumb-sep{color:#b3a79c}
-.wg2-crumb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;color:#19130f;font-weight:720}
+.wg2-crumb-name{min-width:0;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:720}
 .wg2-crumb:has(.wg2-crumb-name:empty) .wg2-crumb-sep{display:none}
 @media(max-width:620px){body.wg2-only header.top .brand span{display:none}.wg2-crumb{padding-left:12px}}
-.ms-empty{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);width:min(380px,calc(100% - 40px));box-sizing:border-box;padding:24px;background:#fff;border:1.5px solid #19130f;border-radius:4px;box-shadow:6px 6px 0 rgba(25,19,15,.08);text-align:center;color:#19130f}
-.ms-empty[hidden]{display:none}.ms-empty h2{margin:0;font-size:20px}.ms-empty p{margin:8px 0 16px;color:#5d5148;font-size:13.5px;line-height:1.45}
-/* The chat is a side panel; the MCP server gets the room. */
 @media(min-width:901px){
-body.wg2-only .app:not(.page-mode){grid-template-columns:clamp(300px,26vw,380px) minmax(0,1fr)}
+body.wg2-only .app:not(.page-mode){grid-template-columns:clamp(320px,27vw,390px) minmax(0,1fr)}
 body.wg2-only .app:not(.page-mode) .thread{padding:28px 20px 16px}
 body.wg2-only .app:not(.page-mode) .empty h1{font-size:30px;line-height:1.08;letter-spacing:-.03em}
 body.wg2-only .app:not(.page-mode) .composer-wrap{padding:0 14px 14px!important}
 body.wg2-only .app:not(.page-mode) .composer{border-radius:18px}
 body.wg2-only .app:not(.page-mode) .composer textarea{min-height:60px!important;padding:14px 16px 6px!important;font-size:14px}
-body.wg2-only #toast{left:calc(50vw + clamp(150px,13vw,190px))}
-body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
+body.wg2-only #toast{left:calc(50vw + clamp(160px,13.5vw,195px))}
+body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}
+.llm>.wg2-jobbar{grid-row:1}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}
 }
 
-/* Three settings per call: Allow, Ask first, Block */
-.ms-call{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid rgba(25,19,15,.09);color:#5d5148}
-.ms-call>span{flex:1;min-width:0;overflow-wrap:anywhere}
-.ms-call.allow>span{color:#19130f;font-weight:600}.ms-call.ask>span{color:#19130f;font-weight:600}
-.ms-modes{flex:none;display:inline-flex;border:1px solid rgba(25,19,15,.22);border-radius:999px;padding:2px;background:#faf7f2}
-.ms-modes button{border:0;background:none;font:inherit;font-size:11.5px;font-weight:650;color:#6d6259;padding:4px 9px;border-radius:999px;cursor:pointer;white-space:nowrap}
-.ms-modes button:hover{color:#19130f}
-.ms-call.allow .ms-modes button.on{background:#2f7d4f;color:#fff}
-.ms-call.ask .ms-modes button.on{background:#ff5722;color:#fff}
-.ms-call.block .ms-modes button.on{background:#19130f;color:#fff}
-.ms-modes button:focus-visible{outline:2px solid #ff5722;outline-offset:1px}
-/* Calls waiting for the owner */
-.ms-waiting{margin-top:14px}.ms-waiting h3{margin:0 0 8px;color:#c8430f}
-.ms-ask{margin:0 0 10px;padding:12px;border:1.5px solid #ff5722;border-radius:4px;background:#fff6f1}
-.ms-ask-title{margin:0!important;font-weight:700;color:#19130f}
-.ms-args{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:4px;font-size:12.5px;overflow-wrap:anywhere}.ms-args b{color:#5d5148;font-weight:650}
-.ms-ask small{display:block;color:#5d5148;font-size:11.5px}
-.ms-ask .ra-row{margin-top:8px}.ms-ask .ra-button{padding:6px 14px;font-size:12px}
-.ms-ask .ra-button:disabled{opacity:.5}
-/* Chat: what a proposal covers, and quick answers. */
-#messages .bubble .ra-offer{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid rgba(25,19,15,.12);border-radius:0;background:none;box-shadow:none}
-.ra-plan{margin:0;display:grid;gap:8px}.ra-plan>div{display:grid;gap:1px}.ra-plan dt{font-size:11.5px;color:#5d5148}.ra-plan .allow dt{color:#2f7a4d}.ra-plan .ask dt{color:#a8440b}.ra-plan dd{margin:0;font-size:14.5px;font-weight:650;line-height:1.35}.ra-plan em{margin-left:7px;color:#a8230b;font-size:11.5px;font-style:normal}
-.ra-exact{margin-top:10px;font-size:12px;color:#5d5148}.ra-exact summary{cursor:pointer}.ra-exact b{display:block;margin-top:8px}.ra-offer .ra-exact ul{margin:3px 0;font-size:12px;line-height:1.5}
-.ra-choices{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:7px 13px;border-radius:14px;font-size:12.5px;line-height:1.35;text-align:left;white-space:normal}
-.ms-args{max-height:220px;overflow:auto}
-
-/* Rose's questions about a tool */
-.ms-review{margin-top:12px;padding:16px;border:1.5px solid #ff5722;border-radius:4px;background:#fffaf7}
-.ms-review-busy{margin:0!important;color:#c8430f!important;font-weight:650}
-.ms-q-count{margin:0!important;color:#c8430f;font-size:12px;font-weight:700;letter-spacing:.02em}
-.ms-review h4.ms-q{margin:6px 0 6px!important;font-size:19px!important;line-height:1.25;color:#19130f!important}
-.ms-q-calls{margin:0 0 12px!important;color:#6d6259;font-size:12.5px}
-.ms-q-answers{display:flex;flex-wrap:wrap;gap:8px}
-.ms-q-answers .ra-button{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;font-size:13.5px;background:#fff}
-.ms-q-answers .ra-button small{padding:2px 7px;border-radius:999px;background:#fff1ea;color:#c8430f;font-size:10.5px;font-weight:700}
-.ms-q-answers .ra-button.picked{border-color:#19130f;box-shadow:inset 0 0 0 1px #19130f}
-.ms-q-note{margin:10px 0 0!important;color:#6d6259;font-size:12px}
-.ms-q-nav{margin-top:14px}
-.ms-q-sum{list-style:none;margin:8px 0 12px;padding:0}.ms-q-sum li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid rgba(25,19,15,.1)}
-.ms-q-pill{flex:none;border:0;border-radius:999px;padding:5px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer;color:#fff}
-.ms-q-pill.yes{background:#2f7d4f}.ms-q-pill.ask{background:#ff5722}.ms-q-pill.no{background:#19130f}
-.ms-call>span small{display:block;font-weight:400;color:#7a6e65;font-size:11.5px}
-.ra-ideas{margin-top:16px}.ra-ideas[hidden]{display:none}
-.ms-q-see{border:0;background:none;padding:0;font:inherit;color:#c8430f;font-weight:650;text-decoration:underline;cursor:pointer}
-.ms-q-list{margin:-4px 0 12px;padding-left:18px;color:#5d5148;font-size:12.5px;columns:2;column-gap:24px}
-
-/* Jobs on the left: pick one, then Rose's chat opens about it */
-.wg2-jobs{display:none;padding:26px 22px 24px;overflow:auto}
+/* ---- left: what customers' agents can do ---- */
+.wg2-jobs{display:none;padding:30px 22px 0;overflow:auto;scrollbar-width:thin}
 body.wg2-picking .wg2-jobs{display:block}
 body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-jobbar{display:none!important}
-.wg2-eyebrow{margin:0 0 10px;color:#e4501a;font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
-.wg2-jobs h1{margin:0 0 10px;font-family:Georgia,'Times New Roman',serif;font-size:31px;font-weight:500;line-height:1.06;letter-spacing:-.01em;color:#19130f}
-.wg2-jobs-lead{margin:0 0 20px;color:#6d6259;font-size:14px;line-height:1.5}
-.wg2-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,#fa7135,#ee511b);box-shadow:0 6px 14px -6px rgba(238,81,27,.7)}
-.wg2-icon svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.wg2-job-grid{display:grid;gap:10px;margin-bottom:22px}
-.wg2-job{position:relative;display:flex;align-items:flex-start;gap:13px;width:100%;padding:15px 34px 14px 15px;border:1px solid rgba(25,19,15,.1);border-radius:14px;background:#fff;text-align:left;font:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(25,19,15,.05);transition:transform .16s,border-color .16s,box-shadow .16s}
-.wg2-job:hover,.wg2-job:focus-visible{transform:translateY(-1px);border-color:rgba(255,87,34,.55);box-shadow:0 10px 24px -14px rgba(238,81,27,.55);outline:none}
-.wg2-job-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
-.wg2-job strong{font-size:15px;font-weight:680;color:#19130f}.wg2-job-body>span:not(.wg2-job-foot){font-size:13px;color:#5d5148;line-height:1.4}
-.wg2-job-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
-.wg2-job-foot em{font-style:normal;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px}
-.wg2-job-foot em.go{background:#fff1ea;color:#c8430f}.wg2-job-foot em.set{background:#e9f5ee;color:#25683f}
-.wg2-job-arrow{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#c9bdb3;font-size:22px;transition:color .16s,right .16s}
-.wg2-job:hover .wg2-job-arrow{color:#ff5722;right:11px}
-.wg2-job.done .wg2-icon{background:linear-gradient(140deg,#3d9a63,#24713f);box-shadow:0 6px 14px -6px rgba(36,113,63,.6)}
-.wg2-uses{display:flex;align-items:center;gap:8px;min-width:0}.wg2-uses small{font-size:11.5px;color:#8a7d73;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wg2-logos{display:inline-flex;align-items:center;flex:none}
-.wg2-logo{display:grid;place-items:center;width:22px;height:22px;margin-right:-6px;border:1.5px solid #fff;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(25,19,15,.1);overflow:hidden}
-.wg2-logo>*{width:15px!important;height:15px!important;min-width:0!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important;background:none!important;font-size:9px!important}
-.wg2-logo img,.wg2-logo svg{width:15px;height:15px;object-fit:contain}
-.wg2-section{margin:0 0 8px;color:#8a7d73;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
-.wg2-job-rows{display:grid;margin-bottom:18px;border:1px solid rgba(25,19,15,.08);border-radius:14px;background:rgba(255,255,255,.55);overflow:hidden}
-.wg2-job-row{display:flex;align-items:center;gap:11px;padding:10px 13px;border:0;border-top:1px solid rgba(25,19,15,.07);background:none;font:inherit;text-align:left;cursor:pointer}
-.wg2-job-row:first-child{border-top:0}.wg2-job-row:hover,.wg2-job-row:focus-visible{background:#fff;outline:none}
-.wg2-job-row .wg2-icon{width:28px;height:28px;border-radius:8px;background:#efe8e2;box-shadow:none}.wg2-job-row .wg2-icon svg{width:16px;height:16px;stroke:#8a7d73}
-.wg2-job-row>span:not(.wg2-icon){flex:1;display:flex;flex-direction:column;min-width:0}.wg2-job-row strong{font-size:13.5px;font-weight:600;color:#3d332c}.wg2-job-row small{font-size:11.5px;color:#8a7d73}
-.wg2-job-row em{flex:none;font-style:normal;font-size:12px;font-weight:650;color:#c8430f;margin-left:8px}
-.wg2-jobs-hint{display:flex;flex-direction:column;gap:3px;margin-bottom:20px;padding:15px 16px;border-radius:14px;background:#fff1ea;color:#7a3a1d;font-size:13px}.wg2-jobs-hint strong{color:#19130f;font-size:14.5px}
-.wg2-job-own{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px dashed rgba(25,19,15,.2);border-radius:14px;background:none;font:inherit;text-align:left;cursor:pointer}
-.wg2-job-own:hover,.wg2-job-own:focus-visible{border-color:#ff5722;background:rgba(255,255,255,.6);outline:none}
-.wg2-job-own .wg2-icon{width:32px;height:32px;background:#19130f;box-shadow:none}.wg2-job-own .wg2-icon svg{width:17px;height:17px}
-.wg2-job-own span{display:flex;flex-direction:column}.wg2-job-own strong{font-size:14px;color:#19130f}.wg2-job-own span span{font-size:12.5px;color:#6d6259}
-.wg2-back-chat{margin-top:12px;border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:650;color:#c8430f;cursor:pointer}
-.wg2-jobbar{display:flex;align-items:center;flex-wrap:wrap;gap:11px;margin:14px 16px 4px;padding:10px 12px;border:1px solid rgba(25,19,15,.09);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(25,19,15,.05)}
-.wg2-jobbar:empty{display:none}
-.wg2-jobbar-back{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(25,19,15,.14);border-radius:50%;background:#fff;font-size:18px;line-height:1;color:#19130f;cursor:pointer}
-.wg2-jobbar-back:hover{border-color:#ff5722;color:#ff5722}
-.wg2-jobbar .wg2-icon{width:32px;height:32px;border-radius:9px}.wg2-jobbar .wg2-icon svg{width:17px;height:17px}
-.wg2-jobbar-title{display:flex;flex-direction:column;line-height:1.2}.wg2-jobbar-title small{font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#e4501a}.wg2-jobbar-title strong{font-size:14.5px;color:#19130f}
-.wg2-jobbar-make{margin-left:auto}.wg2-jobbar-make .wg2-agent{margin:0;padding:0;border:0;background:none}.wg2-jobbar .ra-button{padding:6px 11px;font-size:12.5px}
-.wg2-agent{margin:0;padding:0;border:0;background:none}
-.wg2-agent{margin-top:12px;padding:12px 14px;border:1.5px solid #2f7d4f;border-radius:8px;background:#f5fbf7}
-.wg2-agent b{display:block;color:#1e5e39}.wg2-agent p{margin:4px 0 8px;font-size:13px;color:#3d4a42}
-.wg2-agent code{display:block;padding:8px 10px;border-radius:6px;background:#19130f;color:#fff;font-size:11.5px;word-break:break-all}
-/* Left side rows: job bar, chat, message box. The job list takes all of it. */
-@media(min-width:901px){body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}.llm>.wg2-jobbar{grid-row:1}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}}
+.wg2-eyebrow{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--orange-d);font-size:11px;font-weight:780;letter-spacing:.16em;text-transform:uppercase}
+.wg2-eyebrow:before{content:'';width:18px;height:2px;background:var(--orange)}
+.wg2-jobs h1{margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:500;line-height:1.05;letter-spacing:-.015em;color:var(--ink)}
+.wg2-jobs-lead{margin:0 0 22px;color:#6d6259;font-size:14px;line-height:1.55}
+.wg2-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#f1e9e2;transition:background .2s}
+.wg2-icon svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-/* What customers' agents can do: setup forms on the left, can and never lists on the right */
-.wg2-head{display:flex;align-items:center;gap:11px;margin-bottom:12px}.wg2-head h1{margin:0;font-size:25px}
-.wg2-field{display:grid;gap:6px;margin:0 0 16px;font-size:13px}.wg2-field>span{font-weight:650;color:#19130f}.wg2-field small{color:#6d6259;font-size:12px}
-.wg2-jobs :is(input:not([type=checkbox]),select){width:100%;min-width:0;box-sizing:border-box;padding:9px 11px;border:1px solid rgba(25,19,15,.2);border-radius:9px;background:#fff;color:#19130f;font:inherit;font-size:14px}
-.wg2-jobs :is(input,select):focus-visible{outline:2px solid #ff5722;outline-offset:1px}
-.wg2-pair{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-items:end}
-.wg2-service{display:grid;grid-template-columns:1fr 92px auto;gap:7px}.wg2-service button{border:0;background:none;font-size:18px;color:#6d6259;cursor:pointer}
-.wg2-field .wg2-back-chat{justify-self:start;margin-top:2px}
-.wg2-day{display:grid;grid-template-columns:62px 1fr auto 1fr;gap:7px;align-items:center;min-height:38px;color:#6d6259}.wg2-day label{display:flex;gap:7px;align-items:center;color:#19130f}.wg2-day input[type=checkbox]{accent-color:#ff5722}
-.wg2-day input[type=time]{padding:7px 6px;font-size:13px}
-.wg2-saved{color:#25683f;font-size:13px;font-weight:650}.wg2-jobs .ra-row{margin:4px 0 12px}
-.wg2-preview{margin-top:10px;padding-top:16px;border-top:1px solid rgba(25,19,15,.12);font-size:13.5px}.wg2-preview strong{display:block;margin-bottom:8px}.wg2-preview ul{margin:0;padding-left:18px;line-height:1.7}
-.wg2-can{list-style:none;margin:6px 0 14px;padding:0;display:grid;gap:7px;font-size:13.5px}.wg2-can li{position:relative;padding-left:22px;color:#19130f}
-.wg2-can li:before{position:absolute;left:0;font-weight:800}.wg2-can .yes:before{content:'✓';color:#2f7d4f}.wg2-can .no:before{content:'✕';color:#a8230b}
-.wg2-can button{border:0;background:none;padding:0;font:inherit;color:inherit;text-decoration:underline;text-decoration-color:rgba(25,19,15,.25);text-underline-offset:3px;cursor:pointer}.wg2-can small{margin-left:8px;color:#6d6259}
-.ms-hub .wg2-can .no{color:#6d6259}.ms-hub .wg2-can .no:before{content:'–';color:#8a7d73}
-.ms-empty-tools{padding:20px;border:1.5px dashed rgba(25,19,15,.25);border-radius:4px;background:#fff}.ms-empty-tools h3{margin:0 0 6px}.ms-empty-tools p{margin:0 0 12px;font-size:14px;color:#5d5148}
-.ms-ask input{width:110px;padding:6px 9px;border:1px solid rgba(25,19,15,.25);border-radius:7px;font:inherit;font-size:13px}
-.wg2-jobs .gp-bad{color:#a8230b;font-size:13.5px;font-weight:650}
+/* the four actions: one card, rows with hairlines */
+.wg2-job-grid{margin-bottom:14px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(25,19,15,.04),0 14px 30px -24px rgba(25,19,15,.35);overflow:hidden}
+.wg2-job{position:relative;display:flex;align-items:center;gap:13px;width:100%;padding:15px 16px;border:0;border-top:1px solid rgba(25,19,15,.07);background:none;text-align:left;font:inherit;cursor:pointer;transition:background .15s}
+.wg2-job:first-child{border-top:0}
+.wg2-job:hover,.wg2-job:focus-visible{background:#fffaf6;outline:none}
+.wg2-job:focus-visible{box-shadow:inset 3px 0 0 var(--orange)}
+.wg2-job.done .wg2-icon{background:var(--orange);box-shadow:0 6px 14px -7px rgba(238,81,27,.8)}
+.wg2-job.done .wg2-icon svg{stroke:#fff}
+.wg2-job-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.wg2-job strong{font-size:14.5px;font-weight:680;color:var(--ink)}
+.wg2-job-body>span{font-size:12.5px;color:var(--ink-2);line-height:1.4}
+.wg2-state{flex:none;display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:11.5px;font-weight:720;white-space:nowrap}
+.wg2-state.on{padding:4px 9px 4px 8px;border-radius:999px;background:var(--ink);color:#fff}
+.wg2-state.on:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.wg2-state.go{color:var(--orange-d)}.wg2-state.go:after{content:'›';font-size:16px;line-height:0}
+.wg2-state.off{color:var(--ink-3)}
+.wg2-job-own{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:24px;padding:11px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.5);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.wg2-job-own:hover,.wg2-job-own:focus-visible{border-color:var(--ink);background:#fff;outline:none}
+.wg2-job-own .wg2-icon{width:32px;height:32px;border-radius:50%;background:var(--ink)}.wg2-job-own .wg2-icon svg{width:16px;height:16px;stroke:#fff}
+.wg2-job-own>span:not(.wg2-icon):not(.wg2-job-arrow){display:flex;flex-direction:column;flex:1}.wg2-job-own strong{font-size:14px;color:var(--ink)}.wg2-job-own span span{font-size:12.5px;color:#6d6259}
+.wg2-job-arrow{color:#c9bdb3;font-size:20px;transition:color .15s,transform .15s}
+.wg2-job-own:hover .wg2-job-arrow{color:var(--orange);transform:translateX(2px)}
+
+/* one action's setup */
+.wg2-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wg2-jobs .wg2-head h1{margin:0;font-size:28px}
+.wg2-jobbar-back{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(25,19,15,.14);border-radius:50%;background:#fff;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
+.wg2-jobbar-back:hover,.wg2-jobbar-back:focus-visible{border-color:var(--orange);color:var(--orange);outline:none}
+.wg2-step{margin:0 0 12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.wg2-step h2{display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:14px;font-weight:720;color:var(--ink)}
+.wg2-step h2 i{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#fff;font-size:11px;font-style:normal;font-weight:750}
+.wg2-step .wg2-field:last-child{margin-bottom:0}
+.wg2-field{display:grid;gap:5px;margin:0 0 12px;font-size:13px}.wg2-field>span{font-weight:620;color:var(--ink-2);font-size:12.5px}.wg2-field small{color:#6d6259;font-size:12px}
+.wg2-jobs :is(input:not([type=checkbox]):not([type=radio]),select){width:100%;min-width:0;box-sizing:border-box;height:38px;padding:0 11px;border:1px solid rgba(25,19,15,.18);border-radius:9px;background:#fdfbf8;color:var(--ink);font:inherit;font-size:14px;transition:border-color .15s,background .15s}
+.wg2-jobs :is(input,select):hover{border-color:rgba(25,19,15,.35)}
+.wg2-jobs :is(input,select):focus{outline:none;border-color:var(--orange);background:#fff;box-shadow:0 0 0 3px rgba(255,87,34,.15)}
+.wg2-pair{display:grid;grid-template-columns:1fr 1fr;gap:12px 10px;align-items:end}.wg2-step .wg2-pair .wg2-field{margin:0}
+.wg2-services{display:grid;gap:7px}
+.wg2-service{display:grid;grid-template-columns:1fr 84px 26px;gap:7px;align-items:center}.wg2-service:not(:has(button)){grid-template-columns:1fr 84px}
+.wg2-service button{width:26px;height:26px;border:0;border-radius:50%;background:none;font-size:17px;color:var(--ink-3);cursor:pointer}.wg2-service button:hover{background:#f1e9e2;color:var(--ink)}
+.wg2-add{margin-top:10px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:650;color:var(--orange-d);cursor:pointer}.wg2-add:hover{text-decoration:underline}
+.wg2-chips{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.wg2-chip{position:relative;display:grid;place-items:center;height:34px;border:1px solid rgba(25,19,15,.16);border-radius:9px;background:#fdfbf8;font-size:12.5px;font-weight:650;color:var(--ink-2);cursor:pointer;user-select:none;transition:background .15s,border-color .15s,color .15s}
+.wg2-chip input{position:absolute;opacity:0;pointer-events:none}
+.wg2-chip:hover{border-color:var(--ink)}
+.wg2-chip:has(input:checked){background:var(--ink);border-color:var(--ink);color:#fff}
+.wg2-chip:has(input:focus-visible){outline:2px solid var(--orange);outline-offset:2px}
+.wg2-days{display:grid;gap:6px;margin-top:12px}
+.wg2-day{display:grid;grid-template-columns:38px 1fr auto 1fr;gap:7px;align-items:center;color:var(--ink-3);font-size:12.5px}.wg2-day b{color:var(--ink);font-size:13px}
+.wg2-jobs .wg2-day input[type=time]{height:34px;padding:0 6px;font-size:13px}
+.wg2-hint{margin:10px 0 0;color:var(--ink-3);font-size:12.5px}
+.wg2-choices{display:grid;gap:7px}
+.wg2-choice{display:flex;gap:11px;align-items:flex-start;padding:11px 12px;border:1px solid rgba(25,19,15,.16);border-radius:11px;background:#fdfbf8;cursor:pointer;transition:border-color .15s,background .15s}
+.wg2-choice:hover{border-color:rgba(25,19,15,.4)}
+.wg2-choice input{flex:none;width:16px;height:16px;margin:1px 0 0;accent-color:var(--orange)}
+.wg2-choice span{display:flex;flex-direction:column;gap:1px}.wg2-choice strong{font-size:13.5px;color:var(--ink)}.wg2-choice small{font-size:12px;color:var(--ink-2)}
+.wg2-choice:has(input:checked){border-color:var(--orange);background:var(--orange-t)}
+.wg2-actions{position:sticky;bottom:0;z-index:2;margin:4px -22px 0;padding:12px 22px 16px;background:linear-gradient(rgba(250,244,238,0),#faf4ee 14px)}
+.wg2-actions .ra-row{margin:0}
+.wg2-jobs>.ra-row{margin:4px 0 16px}
+.wg2-saved{margin:0 0 8px;color:#25683f;font-size:13px;font-weight:650}
+.wg2-jobs .gp-bad{margin:0 0 8px;color:#a8230b;font-size:13px;font-weight:650}
+.wg2-preview{margin:0 0 12px;padding:16px;border-radius:14px;background:var(--ink);color:#fff;font-size:13px}
+.wg2-preview strong{display:block;margin-bottom:2px}
+.wg2-preview .ra-button{padding:6px 12px;font-size:12px;background:transparent;border-color:rgba(255,255,255,.3);color:#fff}.wg2-preview .ra-button:hover{border-color:#fff}
+.wg2-preview ul{list-style:none;display:flex;flex-wrap:wrap;gap:5px;margin:12px 0 0;padding:0}
+.wg2-preview li{padding:4px 9px;border-radius:7px;background:rgba(255,255,255,.1);font-size:12px;font-variant-numeric:tabular-nums}
+.wg2-preview p{margin:10px 0 0;color:rgba(255,255,255,.7)}
+
+/* chat header, when talking to Rose */
+.wg2-jobbar{display:flex;align-items:center;gap:11px;margin:14px 16px 4px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.wg2-jobbar:empty{display:none}
+.wg2-jobbar .wg2-icon{width:32px;height:32px;border-radius:50%;background:var(--ink)}.wg2-jobbar .wg2-icon svg{width:16px;height:16px;stroke:#fff}
+.wg2-jobbar-title{display:flex;flex-direction:column;line-height:1.2}.wg2-jobbar-title small{font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--orange-d)}.wg2-jobbar-title strong{font-size:14px;color:var(--ink)}
+.ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
+#messages .bubble .ra-offer{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+.ra-choices{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:7px 13px;border-radius:14px;font-size:12.5px;line-height:1.35;text-align:left;white-space:normal}
+.ra-ideas{margin-top:16px}.ra-ideas[hidden]{display:none}
+
+/* ---- right: graph paper ---- */
+aside.right{position:relative}
+.ws{display:none}
+aside.right.ws-on>.preview{display:none}
+aside.right.ws-on>.ws{display:block;overflow:auto;min-height:0;height:calc(100% - 60px);margin-top:60px;border-top:1px solid var(--line)}
+aside.right.ws-on{background:#fdfdf9}
+.gp{background:#fdfdf9;scrollbar-width:thin}
+.gp-sheet{position:relative;min-height:100%;overflow:clip;color:var(--ink);container-type:inline-size;
+  background-image:linear-gradient(rgba(62,124,170,.26) 1px,transparent 1px),linear-gradient(90deg,rgba(62,124,170,.26) 1px,transparent 1px),
+    linear-gradient(rgba(62,124,170,.11) 1px,transparent 1px),linear-gradient(90deg,rgba(62,124,170,.11) 1px,transparent 1px);
+  background-size:100px 100px,100px 100px,20px 20px,20px 20px}
+.gp .gp-bad{color:#a8230b;font-weight:650}
+.gp button:focus-visible,.gp input:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.gp-icon{flex:none;width:34px;height:34px;display:grid;place-items:center}.gp-icon img{width:28px;height:28px;object-fit:contain}.gp-icon svg{width:22px;height:22px}.gp-icon [hidden]{display:none}
+.gp-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.gp-wires path{fill:none;stroke:#9a8c80;stroke-width:1.5;stroke-dasharray:4 5}
+.gp-wires path.live{stroke:var(--orange);stroke-width:2.5;stroke-dasharray:none}
+
+/* top bar */
+.ms-bar{display:none;position:absolute;top:0;left:24px;right:24px;height:60px;align-items:center;gap:10px;z-index:4}aside.right.ws-on>.ms-bar{display:flex}
+.ms-bar .ra-button{padding:8px 15px}
+.ms-bar p{margin:0;font-size:12px;line-height:1.3}
+.ms-bar-end{display:flex;gap:8px;margin-left:auto}
+.ms-connect{display:flex;gap:8px;min-width:0}.ms-connect input{box-sizing:border-box;width:180px;min-width:0;padding:8px 12px;border:1px solid rgba(25,19,15,.25);border-radius:999px;font:inherit;font-size:13px;background:#fff}
+.ms-connect input:focus{outline:none;border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,87,34,.15)}
+.ms-bar [hidden],.ms-hub[hidden]{display:none}
+
+/* the map: agents, server, tools */
+.ms-grid{position:relative;display:grid;grid-template-columns:170px 280px minmax(240px,440px);gap:56px;align-items:start;padding:36px 28px 28px}
+.ms-agents,.ms-hub,.ms-app,.ms-panel,.ms-key,.ms-empty-tools{box-sizing:border-box;min-width:0;font-size:13px}
+.ms-agents{padding:18px 16px;border:1.5px dashed rgba(25,19,15,.35);border-radius:14px;background:rgba(255,255,255,.85);text-align:center}
+.ms-agents .wg2-icon{margin:0 auto 10px;width:42px;height:42px;border-radius:50%;background:#fff;border:1.5px solid var(--ink)}
+.ms-agents h3{margin:0;font-size:14px}.ms-agents p{margin:4px 0 0;color:var(--ink-2);font-size:12px;line-height:1.4}
+.ms-agents .ms-reach{display:inline-block;margin-top:12px;padding:3px 9px;border-radius:999px;background:#efe8e2;color:var(--ink-2);font-size:11px;font-weight:700}
+.ms-agents .ms-reach.on{background:var(--orange-t);color:var(--orange-d)}
+.ms-agents small{display:block;margin-top:8px;color:var(--ink-3);font-size:11px}
+
+.ms-hub{padding:20px 18px 16px;border-radius:16px;background:var(--ink);color:#fff;box-shadow:6px 6px 0 var(--orange)}
+.ms-title{display:flex;gap:11px;align-items:center}
+.ms-mark{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#fff}.ms-mark img{width:26px;height:26px;object-fit:contain}
+.ms-title h2{margin:0;font-size:17px;line-height:1.2;overflow-wrap:anywhere;color:#fff}.ms-title span{color:rgba(255,255,255,.6);font-size:12px}
+.ms-status{display:inline-flex;align-items:center;gap:7px;margin:14px 0 0;padding:5px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:12px;font-weight:650;color:rgba(255,255,255,.85)}
+.ms-status i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}
+.ms-status.on i{background:#4cd486;box-shadow:0 0 0 3px rgba(76,212,134,.2)}.ms-status.paused i{background:#ffb020}
+.ms-hub h3{margin:18px 0 6px;color:rgba(255,255,255,.5);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ms-doors{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.ms-doors button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:10px;background:none;font:inherit;font-size:13.5px;color:rgba(255,255,255,.6);text-align:left;cursor:pointer;transition:background .15s,color .15s}
+.ms-doors button:hover{background:rgba(255,255,255,.07);color:#fff}
+.ms-doors .wg2-icon{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.07)}.ms-doors .wg2-icon svg{width:15px;height:15px;stroke:rgba(255,255,255,.6)}
+.ms-doors span:not(.wg2-icon){flex:1}
+.ms-doors em{font-style:normal;font-size:11px;font-weight:700;color:rgba(255,255,255,.4)}
+.ms-doors button.on{color:#fff}.ms-doors button.on .wg2-icon{background:var(--orange)}.ms-doors button.on .wg2-icon svg{stroke:#fff}.ms-doors button.on em{color:#ffb59c}
+.ms-hub .ms-hint{margin:12px 0 0;color:rgba(255,255,255,.55);font-size:12px;line-height:1.4}
+.ms-hub .gp-bad{margin:12px 0 0;color:#ff9c80}
+
+.ms-apps{display:grid;gap:16px;min-width:0}
+.ms-app{padding:16px 18px;border:1.5px solid var(--ink);border-radius:14px;background:#fff;box-shadow:4px 4px 0 rgba(25,19,15,.07)}
+.ms-app.live{border-color:var(--orange);box-shadow:4px 4px 0 rgba(255,87,34,.18)}
+.ms-app header{display:flex;gap:11px;align-items:center}.ms-app header>div{flex:1;min-width:0}
+.ms-app h3{margin:0;font-size:15px}.ms-app header span{display:block;color:var(--ink-2);font-size:12px;line-height:1.35}
+.ms-app header .ra-button{flex:none;padding:6px 13px;font-size:12px}
+.ms-app.quiet{padding:11px 14px;border-color:rgba(25,19,15,.3);border-style:dashed;box-shadow:none;background:rgba(255,255,255,.85)}
+.ms-app.quiet .gp-icon{width:28px;height:28px}.ms-app.quiet .gp-icon img{width:22px;height:22px}.ms-app.quiet h3{font-size:13.5px}
+.ms-two{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(25,19,15,.08)}
+.ms-app h4{margin:0 0 6px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ms-app p{margin:0;color:var(--ink-2);line-height:1.45}
+.wg2-can{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:12.5px;line-height:1.35}
+.wg2-can li{position:relative;padding-left:20px;color:var(--ink)}
+.wg2-can li:before{position:absolute;left:0;top:0;font-weight:800}
+.wg2-can .yes:before{content:'✓';color:var(--orange-d)}.wg2-can .no:before{content:'✕';color:#a8230b}
+.ms-empty-tools{padding:20px;border:1.5px dashed rgba(25,19,15,.3);border-radius:14px;background:rgba(255,255,255,.9)}.ms-empty-tools h3{margin:0 0 6px;font-size:15px}.ms-empty-tools p{margin:0 0 4px;font-size:13px;color:var(--ink-2);line-height:1.45}
+
+/* below the map: what needs the owner */
+.ms-below{position:relative;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px;align-items:start;padding:0 28px 40px}
+.ms-below:empty{display:none}
+.ms-panel{padding:16px 18px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(25,19,15,.04)}
+.ms-panel>h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ms-wide,.ms-waiting,.ms-key{grid-column:1/-1}
+.ms-waiting{border:1.5px solid var(--orange);box-shadow:4px 4px 0 rgba(255,87,34,.15)}
+.ms-waiting>h3{color:var(--orange-d)}.ms-waiting>h3 b{display:grid;place-items:center;min-width:20px;height:20px;padding:0 6px;box-sizing:border-box;border-radius:999px;background:var(--orange);color:#fff;font-size:11px;letter-spacing:0}
+.ms-asks{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.ms-ask{margin:0;padding:13px 14px;border-radius:11px;background:#fff8f4;border:1px solid #ffd2c0}
+.ms-ask-kind{margin:0 0 2px;color:var(--orange-d);font-size:10.5px;font-weight:750;letter-spacing:.1em;text-transform:uppercase}
+.ms-ask-title{margin:0;font-weight:700;color:var(--ink);font-size:13.5px}
+.ms-args{list-style:none;margin:8px 0 4px;padding:0;display:grid;gap:3px;font-size:12.5px;overflow-wrap:anywhere;max-height:220px;overflow:auto}.ms-args b{color:var(--ink-2);font-weight:650}
+.ms-ask .ra-row{margin-top:10px}.ms-ask .ra-button{padding:6px 14px;font-size:12px}
+.ms-ask input{width:110px;height:31px;padding:0 10px;border:1px solid rgba(25,19,15,.22);border-radius:999px;font:inherit;font-size:12.5px}
+.ms-list{list-style:none;margin:0;padding:0;display:grid}
+.ms-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(25,19,15,.07);overflow-wrap:anywhere;font-weight:600}
+.ms-list li:first-child{border-top:0;padding-top:0}
+.ms-list span{min-width:0}.ms-list small{display:block;font-weight:400;color:var(--ink-2);font-size:12px}
+.ms-list .ra-button{flex:none;padding:4px 10px;font-size:11.5px}
+.ms-key{padding:18px;border-radius:14px;background:var(--ink);color:#fff;box-shadow:4px 4px 0 var(--orange)}
+.ms-key h3{margin:0;font-size:15px}.ms-key p{margin:4px 0 0;color:rgba(255,255,255,.7)}
+.ms-key code{display:block;margin-top:12px;padding:12px;border-radius:9px;background:rgba(255,255,255,.08);color:#ffd2c0;font-size:11.5px;line-height:1.5;overflow-wrap:anywhere}
+.ms-key .ra-button:not(.ra-primary){background:transparent;color:#fff;border-color:rgba(255,255,255,.3)}
+
+/* narrower paper: the server and its tools side by side, then one column */
+@container (max-width:900px){
+  .ms-grid{grid-template-columns:260px minmax(0,1fr);gap:20px 48px}
+  .ms-agents{grid-column:1/-1;display:flex;align-items:center;gap:12px;text-align:left}
+  .ms-agents .wg2-icon{margin:0}.ms-agents p{margin:0}.ms-agents .ms-reach{margin:0 0 0 auto}.ms-agents small{margin:0}
+}
+@container (max-width:600px){.ms-grid{grid-template-columns:minmax(0,1fr);padding:24px 18px}.ms-agents{flex-wrap:wrap}.ms-two{grid-template-columns:1fr}.ms-below{padding:0 18px 32px}}

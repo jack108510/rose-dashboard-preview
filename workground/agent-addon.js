@@ -63,7 +63,7 @@
   const when = b => new Date(b.start).toLocaleString([], { timeZone: b.timezone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
   // ---- the four things a customer's agent can do ----
-  const ICONS = { answers: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5', booking: 'M4 6h16v14H4z M4 10h16 M9 3v5 M15 3v5', quote: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6', callback: 'M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z', other: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' };
+  const ICONS = { answers: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5', booking: 'M4 6h16v14H4z M4 10h16 M9 3v5 M15 3v5', quote: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6', callback: 'M6 3h4l2 5-3 2a12 12 0 0 0 5 5l2-3 5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 4 5a2 2 0 0 1 2-2z', other: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z', agents: 'M3 5h11v8H7l-4 3z M10 16h7l4 3v-9h-4' };
   const icon = id => { const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', ICONS[id]); svg.append(path); return el('span', { className: 'wg2-icon' }, svg); };
   const ACTIONS = [
@@ -88,14 +88,16 @@
     if (!server) return side.replaceChildren(el('p', { className: 'wg2-jobs-lead', role: 'status' }, loaded ? trouble : 'Loading…'));
     side.replaceChildren(...{ list: listView, booking: bookingView, answers: answersView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
   }
+  // On, Off, or Set up when something has to happen first (connect, publish, rules).
+  const stateOf = a => (a.on() ? 'on' : /Connect|Publish|Set up/.test(a.status()) ? 'go' : 'off');
   const listView = () => [
-    el('p', { className: 'wg2-eyebrow' }, 'For your customers\' agents'),
-    el('h1', {}, `What can a customer's agent do with ${server.name}?`),
-    el('p', { className: 'wg2-jobs-lead' }, 'Your customers use Claude, ChatGPT and other agents. Pick what those agents can do here. Your own tools stay private.'),
+    el('p', { className: 'wg2-eyebrow' }, 'Customers\' agents'),
+    el('h1', {}, 'What can customers\' agents do here?'),
+    el('p', { className: 'wg2-jobs-lead' }, `People ask Claude, ChatGPT and other agents to deal with ${server.name}. Choose what those agents may do. Your own tools stay private.`),
     el('div', { className: 'wg2-job-grid' }, ACTIONS.map(a => el('button', { type: 'button', className: `wg2-job${a.on() ? ' done' : ''}`, onclick: () => go(a.id) }, icon(a.id),
-      el('span', { className: 'wg2-job-body' }, el('strong', {}, a.title), el('span', {}, a.line), el('span', { className: 'wg2-job-foot' }, el('em', { className: a.on() ? 'set' : 'go' }, a.status()))),
-      el('span', { className: 'wg2-job-arrow', 'aria-hidden': 'true' }, '›')))),
-    el('button', { type: 'button', className: 'wg2-job-own', onclick: () => go('chat') }, icon('other'), el('span', {}, el('strong', {}, 'Tell Rose instead'), el('span', {}, 'Say it in your own words'))),
+      el('span', { className: 'wg2-job-body' }, el('strong', {}, a.title), el('span', {}, a.line)),
+      el('em', { className: `wg2-state ${stateOf(a)}` }, a.on() ? a.status() : stateOf(a) === 'go' ? 'Set up' : 'Off')))),
+    el('button', { type: 'button', className: 'wg2-job-own', onclick: () => go('chat') }, icon('other'), el('span', {}, el('strong', {}, 'Tell Rose instead'), el('span', {}, 'Say it in your own words')), el('span', { className: 'wg2-job-arrow', 'aria-hidden': 'true' }, '›')),
   ];
   const note = () => [formError && el('p', { className: 'gp-bad', role: 'alert' }, formError), saved && el('p', { className: 'wg2-saved', role: 'status' }, saved)];
   const act = work => async () => { if (busy) return; formError = ''; saved = ''; busy = true; try { saved = await work() || ''; } catch (error) { formError = error.message; } busy = false; drawSide(); };
@@ -140,35 +142,44 @@
     pick.onchange = () => { const c = list.find(x => x.id === pick.value); draft.calendarId = pick.value; draft.calendarName = c?.name ?? ''; if (c?.timezone && !draft.timezone) draft.timezone = c.timezone; drawSide(); };
     const zone = el('select', {}, el('option', { value: '' }, 'Pick your time zone'), [...new Set([...(draft.timezone ? [draft.timezone] : []), ...Intl.supportedValuesOf('timeZone')])].map(z => el('option', { value: z }, words(z))));
     zone.value = draft.timezone; zone.onchange = () => { draft.timezone = zone.value; };
-    const approval = el('select', {}, el('option', { value: '' }, 'Pick one'), el('option', { value: 'auto' }, 'Goes straight in my calendar'), el('option', { value: 'ask' }, 'Waits for my OK'));
-    approval.value = draft.approval; approval.onchange = () => { draft.approval = approval.value; };
+    // Neither is picked until the owner picks one.
+    const choice = (value, label, sub) => { const r = el('input', { type: 'radio', name: 'wg2-approval', value, checked: draft.approval === value }); r.onchange = () => { draft.approval = value; };
+      return el('label', { className: 'wg2-choice' }, r, el('span', {}, el('strong', {}, label), el('small', {}, sub))); };
     const service = (s, i) => { const name = el('input', { value: s.name, placeholder: 'Service name', 'aria-label': 'Service name' }), minutes = el('input', { type: 'number', value: s.minutes, placeholder: 'Minutes', 'aria-label': 'How many minutes it takes' });
       name.oninput = () => { s.name = name.value; }; minutes.oninput = () => { s.minutes = minutes.value; };
       return el('div', { className: 'wg2-service' }, name, minutes, draft.services.length > 1 && el('button', { type: 'button', 'aria-label': 'Remove this service', onclick: () => { draft.services.splice(i, 1); drawSide(); } }, '×')); };
-    const day = ([key, label]) => { const h = draft.hours[key], tick = el('input', { type: 'checkbox', checked: Boolean(h) });
-      // A newly ticked day copies the day above it, once the owner has given one.
+    // Days are chips; only open days get a row with their hours.
+    const chip = ([key, label]) => { const tick = el('input', { type: 'checkbox', checked: Boolean(draft.hours[key]) });
+      // A newly ticked day copies the day before it, once the owner has given one.
       tick.onchange = () => { if (tick.checked) draft.hours[key] = { ...(Object.values(draft.hours).at(-1) ?? { from: '', to: '' }) }; else delete draft.hours[key]; drawSide(); };
-      const time = end => { const box = el('input', { type: 'time', value: h?.[end] ?? '', 'aria-label': `${label} ${end === 'from' ? 'opens' : 'closes'}` }); box.oninput = () => { h[end] = box.value; }; return box; };
-      return el('div', { className: 'wg2-day' }, el('label', {}, tick, label), h ? [time('from'), el('span', {}, 'to'), time('to')] : el('span', {}, 'Closed')); };
-    const on = bookingOn();
+      return el('label', { className: 'wg2-chip' }, tick, label); };
+    const hours = ([key, label]) => { const h = draft.hours[key]; if (!h) return null;
+      const time = end => { const box = el('input', { type: 'time', value: h[end] ?? '', 'aria-label': `${label} ${end === 'from' ? 'opens' : 'closes'}` }); box.oninput = () => { h[end] = box.value; }; return box; };
+      return el('div', { className: 'wg2-day' }, el('b', {}, label), time('from'), el('span', {}, 'to'), time('to')); };
+    const step = (n, title, ...kids) => el('section', { className: 'wg2-step' }, el('h2', {}, el('i', {}, String(n)), title), ...kids);
+    const on = bookingOn(), open = DAYS.filter(([key]) => draft.hours[key]);
     return [back('Book a time'), lead,
-      field('Bookings go in', pick), field('Time zone', zone),
-      el('div', { className: 'wg2-field' }, el('span', {}, 'What can they book, and how long does it take?'), draft.services.map(service), el('button', { type: 'button', className: 'wg2-back-chat', onclick: () => { draft.services.push({ name: '', minutes: '' }); drawSide(); } }, 'Add another service')),
-      el('div', { className: 'wg2-field' }, el('span', {}, 'When are you open?'), DAYS.map(day)),
-      el('div', { className: 'wg2-pair' }, field('Notice you need (hours)', bind('noticeHours', { type: 'number', min: 0 })), field('Gap between (minutes)', bind('gapMinutes', { type: 'number', min: 0 })),
-        field('How far ahead (days)', bind('daysAhead', { type: 'number', min: 1 })), field('Most in a day', bind('perDay', { type: 'number', min: 1, placeholder: 'No limit' }))),
-      field('When an agent books', approval), note(),
-      el('div', { className: 'ra-row' }, button(on ? 'Save' : 'Save and turn on', saveBooking(true), true), on && button('Turn off', saveBooking(false))),
+      step(1, 'Where bookings go', field('Calendar', pick), field('Time zone', zone)),
+      step(2, 'What they can book', el('div', { className: 'wg2-services' }, draft.services.map(service)),
+        el('button', { type: 'button', className: 'wg2-add', onclick: () => { draft.services.push({ name: '', minutes: '' }); drawSide(); } }, '+ Add another service')),
+      step(3, 'When you are open', el('div', { className: 'wg2-chips' }, DAYS.map(chip)),
+        open.length ? el('div', { className: 'wg2-days' }, open.map(hours)) : el('p', { className: 'wg2-hint' }, 'Tick the days you take bookings.')),
+      step(4, 'Limits', el('div', { className: 'wg2-pair' }, field('Notice you need (hours)', bind('noticeHours', { type: 'number', min: 0 })), field('Gap between (minutes)', bind('gapMinutes', { type: 'number', min: 0 })),
+        field('How far ahead (days)', bind('daysAhead', { type: 'number', min: 1 })), field('Most in a day', bind('perDay', { type: 'number', min: 1, placeholder: 'No limit' })))),
+      step(5, 'When an agent books', el('div', { className: 'wg2-choices' }, choice('auto', 'Goes straight in my calendar', 'Inside the rules above.'), choice('ask', 'Waits for my OK', 'It shows under Waiting for you.'))),
       on && el('div', { className: 'wg2-preview' }, el('strong', {}, 'See what a customer\'s agent sees'),
         el('div', { className: 'ra-row' }, server.booking.rules.services.map(s => button(s.name, act(async () => { preview = await api('opentimes', { service: s.name }); })))),
-        preview && (preview.times.length ? el('ul', {}, preview.times.slice(0, 8).map(t => el('li', {}, new Date(t).toLocaleString([], { timeZone: preview.timezone, weekday: 'long', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })))) : el('p', {}, 'No open times in the next two weeks.')))];
+        preview && (preview.times.length ? el('ul', {}, preview.times.slice(0, 8).map(t => el('li', {}, new Date(t).toLocaleString([], { timeZone: preview.timezone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })))) : el('p', {}, 'No open times in the next two weeks.'))),
+      el('div', { className: 'wg2-actions' }, note(), el('div', { className: 'ra-row' }, button(on ? 'Save' : 'Save and turn on', saveBooking(true), true), on && button('Turn off', saveBooking(false))))];
   }
 
   // ---- right: the server, and what stays behind it ----
   const SVG = 'http://www.w3.org/2000/svg', wires = document.createElementNS(SVG, 'svg');
   wires.setAttribute('class', 'gp-wires');
+  // Left to right: customers' agents, the business's MCP server, the tools that stay behind it. Below: what needs the owner.
   const hub = el('section', { className: 'ms-hub', 'aria-label': 'Your MCP server' }), cards = el('div', { className: 'ms-apps' });
-  const sheet = el('div', { className: 'gp-sheet' }, wires, el('div', { className: 'ms-grid' }, hub, cards)), board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
+  const visitors = el('section', { className: 'ms-agents', 'aria-label': 'Customers\' agents' }), below = el('div', { className: 'ms-below' });
+  const sheet = el('div', { className: 'gp-sheet' }, wires, el('div', { className: 'ms-grid' }, visitors, hub, cards), below), board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
   right.prepend(board);
   const toolName = el('input', { placeholder: 'Tool name', 'aria-label': 'Name of the tool to connect' }), problem = el('p', { className: 'gp-bad', role: 'alert' });
   async function connectTool(name) {
@@ -182,57 +193,76 @@
   toolName.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); connect.click(); } });
   const connectForm = el('div', { className: 'ms-connect', hidden: true }, toolName, connect);
   const opener = button('Connect a tool', () => { opener.hidden = true; connectForm.hidden = false; toolName.focus(); });
-  board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem));
+  const barEnd = el('div', { className: 'ms-bar-end' });
+  board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem, barEnd));
 
   const waitingRequests = () => server.requests.filter(r => r.state === 'waiting_on_business');
   function requestCard(r) {
     const amount = el('input', { type: 'number', placeholder: 'Price ($)', 'aria-label': 'Price in dollars' }), { contact, contact_consent, ...facts } = r.details;
     const answer = (action, extra = {}) => async () => { if (busy) return; busy = true; try { await api('act', { id: r.id, action, version: r.version, ...extra }); trouble = ''; } catch (error) { trouble = error.message; } busy = false; await load(); };
     const quote = r.type === 'quote_request';
-    return el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-title' }, `${quote ? 'Quote' : 'Call back'}${r.test ? ' · test' : ''}: ${contact?.name ?? ''}`),
+    return el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, `${quote ? 'Quote' : 'Call back'}${r.test ? ' · test' : ''}`), el('p', { className: 'ms-ask-title' }, contact?.name ?? ''),
       el('ul', { className: 'ms-args' }, [...Object.entries(facts), ['reach them at', contact?.email || contact?.phone || '']].map(([k, v]) => el('li', {}, el('b', {}, words(k)), ' ', typeof v === 'string' ? v : JSON.stringify(v)))),
       el('div', { className: 'ra-row' }, quote && amount, button(quote ? 'Send price' : 'I will call', () => { if (quote && amount.value === '') return amount.focus(); return answer('approve', { terms: quote ? { amount: Number(amount.value) } : { note: 'The business will get in touch' } })(); }, true), button('Decline', answer('reject'))));
   }
-  function hubView() {
-    const can = ACTIONS.filter(a => a.on()), waiting = server.booking.bookings.filter(b => b.state === 'waiting'), coming = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).sort((a, b) => a.start - b.start), unsure = server.booking.bookings.filter(b => ['confirming', 'cancelling'].includes(b.state)), asks = waitingRequests();
-    const slug = server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business';
-    return [
-      el('div', { className: 'ms-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
-      el('p', { className: `ms-status${!server.paused && server.published ? ' on' : ''}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
-      el('h3', {}, 'Customers\' agents can'),
-      el('ul', { className: 'wg2-can' }, ACTIONS.map(a => el('li', { className: a.on() ? 'yes' : 'no' }, el('button', { type: 'button', onclick: () => go(a.id) }, a.title), el('small', {}, a.on() ? '' : 'Off')))),
-      can.length === 0 && el('p', {}, 'Nothing is on yet. Pick one on the left.'),
-      trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
-      (waiting.length || asks.length) ? el('section', { className: 'ms-waiting', 'aria-label': 'Waiting for you' }, el('h3', {}, `Waiting for you · ${waiting.length + asks.length}`),
-        waiting.map(b => el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-title' }, `${b.service}: ${when(b)}`), el('ul', { className: 'ms-args' }, el('li', {}, el('b', {}, 'for'), ` ${b.contact.name}, ${b.contact.email || b.contact.phone}`), b.notes && el('li', {}, el('b', {}, 'notes'), ` ${b.notes}`)),
-          el('div', { className: 'ra-row' }, button('Book it', () => run('answerbooking', { booking: b.id, approve: true }), true), button('Say no', () => run('answerbooking', { booking: b.id, approve: false }))))), asks.map(requestCard)) : null,
-      unsure.length ? el('p', { className: 'gp-bad' }, `${unsure.length} ${unsure.length === 1 ? 'booking is' : 'bookings are'} not settled yet. Check your calendar if this stays.`) : null,
-      coming.length ? el('div', {}, el('h3', {}, 'Booked by customers\' agents'), el('ul', { className: 'ms-list' }, coming.slice(0, 10).map(b => el('li', {}, el('span', {}, when(b), el('small', {}, `${b.service} · ${b.contact.name}, ${b.contact.email || b.contact.phone}`)),
-        button('Cancel', () => { if (confirm(`Cancel ${b.contact.name}'s booking and take it out of your calendar? They are not told automatically.`)) run('cancelbooking', { booking: b.id }); }))))) : null,
-      el('div', { className: 'ra-row' }, button('Connect a customer\'s agent', async () => {
-        try { command = `claude mcp add --transport http ${slug} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Customer\'s agent' })).key}"`; } catch (error) { trouble = error.message; drawHub(); return; }
-        await load();
-      }, true), button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused }))),
-      command && el('div', { className: 'ms-key' }, el('p', {}, 'Paste this into Claude Code to act as a customer\'s agent. The key is shown once, so copy it now.'), el('code', {}, command), el('div', { className: 'ra-row' }, button('Copy', () => navigator.clipboard.writeText(command)), button('Done', () => { command = ''; drawHub(); }))),
-      server.keys.length ? el('div', {}, el('h3', {}, 'Keys'), el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, k.name, el('small', {}, `${k.apps ? 'Your own agent, from before. It can use tool calls you allowed.' : 'Customer\'s agent'} · added ${window.timeAgo(k.createdAt)}`)), button('Remove', () => then('revoke', { key: k.id })))))) : null,
-      server.activity.length ? el('div', {}, el('h3', {}, 'Latest from agents'), el('ul', { className: 'ms-list' }, server.activity.map(e => el('li', { className: e.kind === 'agent_call' ? '' : 'gp-bad' }, el('span', {}, words(e.detail.split(':')[0]).replace(/^./, c => c.toUpperCase()), el('small', {}, `${{ agent_call: 'Done', blocked: 'Refused', failed_call: 'Failed' }[e.kind]} · ${window.timeAgo(e.at)}`)))))) : null,
-    ].flat().filter(Boolean);
+  const logoSrc = () => document.querySelector('header.top .brand img')?.src || 'logos/wildrose.png';
+  const keysForCustomers = () => server.keys.filter(k => !k.apps).length;
+  const panel = (title, ...kids) => el('section', { className: 'ms-panel' }, el('h3', {}, title), ...kids);
+  function agentsView() {
+    const open = server.published && !server.paused, n = keysForCustomers();
+    return [icon('agents'), el('h3', {}, 'Customers\' agents'), el('p', {}, 'Claude, ChatGPT and others, sent by your customers.'),
+      el('p', { className: `ms-reach${open ? ' on' : ''}` }, open ? 'Can reach you' : server.paused ? 'Paused' : 'Not published yet'),
+      n ? el('small', {}, `${n} test ${n === 1 ? 'key' : 'keys'}`) : null].filter(Boolean);
   }
-  // Each tool says what customers' agents get from it, and what they never do.
+  function hubView() {
+    const none = !ACTIONS.some(a => a.on()), state = server.paused ? 'paused' : server.published ? 'on' : '';
+    return [
+      el('div', { className: 'ms-title' }, el('span', { className: 'ms-mark' }, el('img', { src: logoSrc(), alt: '' })), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
+      el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
+      el('h3', {}, 'Customers\' agents can'),
+      el('ul', { className: 'ms-doors' }, ACTIONS.map(a => el('li', {}, el('button', { type: 'button', className: a.on() ? 'on' : '', onclick: () => go(a.id) }, icon(a.id), el('span', {}, a.title), el('em', {}, a.on() ? 'On' : 'Off'))))),
+      none && el('p', { className: 'ms-hint' }, 'Nothing is on yet. Pick one on the left.'),
+      trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
+    ].filter(Boolean);
+  }
+  const connectAgent = async () => {
+    const slug = server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business';
+    try { command = `claude mcp add --transport http ${slug} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Customer\'s agent' })).key}"`; } catch (error) { trouble = error.message; drawHub(); return; }
+    await load();
+  };
+  const barView = () => [button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused })), button('Connect a customer\'s agent', connectAgent, true)];
+  function belowView() {
+    const waiting = server.booking.bookings.filter(b => b.state === 'waiting'), coming = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).sort((a, b) => a.start - b.start), unsure = server.booking.bookings.filter(b => ['confirming', 'cancelling'].includes(b.state)), asks = waitingRequests();
+    return [
+      command && el('section', { className: 'ms-key' }, el('h3', {}, 'Try it as a customer\'s agent'), el('p', {}, 'Paste this into Claude Code. The key is shown once, so copy it now.'), el('code', {}, command), el('div', { className: 'ra-row' }, button('Copy', () => navigator.clipboard.writeText(command), true), button('Done', () => { command = ''; drawHub(); }))),
+      (waiting.length || asks.length) ? el('section', { className: 'ms-panel ms-waiting', 'aria-label': 'Waiting for you' }, el('h3', {}, 'Waiting for you', el('b', {}, String(waiting.length + asks.length))), el('div', { className: 'ms-asks' },
+        waiting.map(b => el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, 'Booking'), el('p', { className: 'ms-ask-title' }, `${b.service}: ${when(b)}`), el('ul', { className: 'ms-args' }, el('li', {}, el('b', {}, 'for'), ` ${b.contact.name}, ${b.contact.email || b.contact.phone}`), b.notes && el('li', {}, el('b', {}, 'notes'), ` ${b.notes}`)),
+          el('div', { className: 'ra-row' }, button('Book it', () => run('answerbooking', { booking: b.id, approve: true }), true), button('Say no', () => run('answerbooking', { booking: b.id, approve: false }))))), asks.map(requestCard))) : null,
+      unsure.length ? el('p', { className: 'gp-bad ms-wide' }, `${unsure.length} ${unsure.length === 1 ? 'booking is' : 'bookings are'} not settled yet. Check your calendar if this stays.`) : null,
+      coming.length ? panel('Booked by customers\' agents', el('ul', { className: 'ms-list' }, coming.slice(0, 10).map(b => el('li', {}, el('span', {}, when(b), el('small', {}, `${b.service} · ${b.contact.name}, ${b.contact.email || b.contact.phone}`)),
+        button('Cancel', () => { if (confirm(`Cancel ${b.contact.name}'s booking and take it out of your calendar? They are not told automatically.`)) run('cancelbooking', { booking: b.id }); }))))) : null,
+      server.activity.length ? panel('Latest from agents', el('ul', { className: 'ms-list' }, server.activity.map(e => el('li', { className: e.kind === 'agent_call' ? '' : 'gp-bad' }, el('span', {}, words(e.detail.split(':')[0]).replace(/^./, c => c.toUpperCase()), el('small', {}, `${{ agent_call: 'Done', blocked: 'Refused', failed_call: 'Failed' }[e.kind]} · ${window.timeAgo(e.at)}`)))))) : null,
+      server.keys.length ? panel('Keys', el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, k.name, el('small', {}, `${k.apps ? 'Your own agent, from before. It can use tool calls you allowed.' : 'Customer\'s agent'} · added ${window.timeAgo(k.createdAt)}`)), button('Remove', () => then('revoke', { key: k.id })))))) : null,
+    ].filter(Boolean);
+  }
+  // Each tool says what customers' agents get from it, and what they never do. A tool nothing uses stays small.
   function toolCard(toolkit) {
     const calendar = toolkit === 'googlecalendar', live = calendar && bookingOn(), logo = el('span', { className: 'gp-icon' });
     logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); // the old page's own helper, which escapes
     const lines = (list, kind) => el('ul', { className: 'wg2-can' }, list.map(t => el('li', { className: kind }, t)));
-    const card = el('section', { className: `ms-app${live && !server.paused ? ' live' : ''}`, 'aria-label': nameOf(toolkit) },
-      el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, live ? `Used for booking · ${server.booking.rules.calendarName || 'your calendar'}` : 'Connected and private')), calendar && Object.assign(button(live ? 'Edit' : 'Set up booking', () => go('booking'), !live), {})),
-      calendar ? [el('h4', {}, 'Customers\' agents can'), live ? lines(['See open times', 'Hold a time for 10 minutes', server.booking.rules.approval === 'ask' ? 'Ask for a booking, which waits for your OK' : 'Book inside your rules', 'Cancel a booking they made'], 'yes') : el('p', {}, 'Nothing yet.'),
-        el('h4', {}, 'They never'), lines(['See what is in your calendar', 'Change or delete your other events'], 'no')]
-        : el('p', {}, 'Customers\' agents cannot see or use this. Nothing they can do needs it yet.'));
+    const card = el('section', { className: `ms-app${live && !server.paused ? ' live' : ''}${calendar ? '' : ' quiet'}`, 'aria-label': nameOf(toolkit) },
+      el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, live ? `Used for booking · ${server.booking.rules.calendarName || 'your calendar'}` : calendar ? 'Connected and private' : 'Private. Customers\' agents cannot use it.')), calendar && button(live ? 'Edit' : 'Set up booking', () => go('booking'), !live)),
+      calendar && el('div', { className: 'ms-two' },
+        el('div', {}, el('h4', {}, 'Agents can'), live ? lines(['See open times', 'Hold a time for 10 minutes', server.booking.rules.approval === 'ask' ? 'Ask for a booking, which waits for your OK' : 'Book inside your rules', 'Cancel a booking they made'], 'yes') : el('p', {}, 'Nothing yet.')),
+        el('div', {}, el('h4', {}, 'They never'), lines(['See what is in your calendar', 'Change or delete your other events'], 'no'))));
     card.dataset.app = toolkit;
     return card;
   }
-  // A new server: what to do first, instead of blank paper.
-  function drawHub() { if (server) hub.replaceChildren(...hubView()); else hub.replaceChildren(el('p', { className: trouble ? 'gp-bad' : '' }, trouble || 'Loading…')); wire(); }
+  function drawHub() {
+    if (server) { hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); }
+    else hub.replaceChildren(el('p', { className: trouble ? 'gp-bad' : '' }, trouble || 'Loading…'));
+    wire();
+  }
   function drawAll() {
     crumbName.textContent = server?.name || '';
     drawHub();
@@ -246,14 +276,19 @@
   }
   const baseTitle = document.title;
   let drawn = false;
+  // Wires only while the three columns sit side by side.
   function wire() {
-    const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect();
-    wires.replaceChildren(...(sheet.offsetWidth >= 560 ? [...cards.querySelectorAll('.ms-app')] : []).map(card => {
-      const to = card.getBoundingClientRect(), path = document.createElementNS(SVG, 'path'), x1 = from.right - box.left, y1 = from.top - box.top + 40;
-      path.setAttribute('d', `M${x1} ${y1}H${x1 + 20}V${to.top - box.top + 40}H${to.left - box.left}`);
-      path.setAttribute('class', card.classList.contains('live') ? 'live' : '');
-      return path;
-    }));
+    const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), guest = visitors.getBoundingClientRect(), y0 = from.top - box.top + 40;
+    const line = (d, live) => { const path = document.createElementNS(SVG, 'path'); path.setAttribute('d', d); path.setAttribute('class', live ? 'live' : ''); return path; };
+    const out = [];
+    if (server && guest.width && guest.right < from.left && Math.abs(guest.top - from.top) < 4) out.push(line(`M${guest.right - box.left} ${y0}H${from.left - box.left}`, server.published && !server.paused));
+    for (const card of cards.querySelectorAll('.ms-app')) {
+      const to = card.getBoundingClientRect(); if (to.left <= from.right) continue;
+      // Straight across when the card sits beside the server, an elbow when it is lower down.
+      const x1 = from.right - box.left, x2 = to.left - box.left, mid = (x1 + x2) / 2, y2 = to.top - box.top + Math.min(34, to.height / 2), y1 = Math.min(Math.max(y2, y0), from.bottom - box.top - 30);
+      out.push(line(`M${x1} ${y1}H${mid}V${y2}H${x2}`, card.classList.contains('live')));
+    }
+    wires.replaceChildren(...out);
   }
   new ResizeObserver(wire).observe(sheet);
 
