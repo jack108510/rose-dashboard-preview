@@ -562,7 +562,7 @@
 
   // ---- Jobs: the left side starts as a few jobs agents can do. Picking one opens Rose's chat about that job,
   // and at the end an agent comes out that can do that job and nothing else (the server enforces it). ----
-  let job = null, jobs = [];
+  let job = null, jobs = [], lastJob = null; // lastJob: where "Back to the chat" returns to
   const thread = document.getElementById('messages'), left = thread?.parentElement;
   const jobsPanel = el('section', { className: 'wg2-jobs', 'aria-label': 'Jobs for agents' });
   const jobBar = el('div', { className: 'wg2-jobbar' });
@@ -616,10 +616,11 @@
       later.length ? el('p', { className: 'wg2-section' }, ready.length ? 'More jobs, once you connect a tool' : 'Jobs you can set up') : '',
       later.length ? el('div', { className: 'wg2-job-rows' }, later.map(row)) : '',
       el('button', { type: 'button', className: 'wg2-job-own', onclick: () => openChat(null) }, icon('other'), el('span', {}, el('strong', {}, 'Something else'), el('span', {}, 'Tell Rose in your own words'))),
-      talked ? el('button', { type: 'button', className: 'wg2-back-chat', onclick: () => openChat(job) }, 'Back to the chat ›') : '');
+      talked ? el('button', { type: 'button', className: 'wg2-back-chat', onclick: () => openChat(jobs.find(j => j.id === lastJob) ?? null) }, 'Back to the chat ›') : '');
   }
   function openChat(picked) {
     job = picked;
+    lastJob = picked?.id ?? null;
     document.body.classList.remove('wg2-picking');
     jobBar.replaceChildren(el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'All jobs', title: 'All jobs', onclick: showJobs }, '‹'),
       icon(picked?.id || 'other'), el('span', { className: 'wg2-jobbar-title' }, el('small', {}, picked ? 'Job' : 'Rose'), el('strong', {}, picked ? picked.title : 'Something else')),
