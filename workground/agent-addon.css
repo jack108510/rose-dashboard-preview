@@ -199,3 +199,4 @@ body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-j
 .ms-hub .wg2-can .no{color:#6d6259}.ms-hub .wg2-can .no:before{content:'–';color:#8a7d73}
 .ms-empty-tools{padding:20px;border:1.5px dashed rgba(25,19,15,.25);border-radius:4px;background:#fff}.ms-empty-tools h3{margin:0 0 6px}.ms-empty-tools p{margin:0 0 12px;font-size:14px;color:#5d5148}
 .ms-ask input{width:110px;padding:6px 9px;border:1px solid rgba(25,19,15,.25);border-radius:7px;font:inherit;font-size:13px}
+.wg2-jobs .gp-bad{color:#a8230b;font-size:13.5px;font-weight:650}
