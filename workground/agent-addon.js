@@ -272,8 +272,13 @@
     return card;
   }
   function drawHub() {
+    // Redrawing must not lose a keyboard user's place on the switches.
+    const held = hub.contains(document.activeElement) ? [document.activeElement.className, document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent] : hub.held;
     if (server) { hub.classList.toggle('paused', server.paused); hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); }
     else hub.replaceChildren(el('p', { className: trouble ? 'gp-bad' : '' }, trouble || 'Loading…'));
+    hub.held = held;
+    const again = held && (document.activeElement === document.body || hub.contains(document.activeElement)) && [...hub.querySelectorAll('button')].find(b => b.className === held[0] && (b.getAttribute('aria-label') ?? b.textContent) === held[1]);
+    if (again && !again.disabled) { again.focus({ preventScroll: true }); hub.held = null; } else if (!again) hub.held = null;
     wire();
   }
   function drawAll() {
