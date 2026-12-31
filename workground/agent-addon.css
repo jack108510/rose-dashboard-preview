@@ -44,29 +44,6 @@ body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-j
 .wg2-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#f1e9e2;transition:background .2s}
 .wg2-icon svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
-/* the four actions: one card, rows with hairlines */
-.wg2-job-grid{margin-bottom:14px;border:1px solid var(--line);border-radius:16px;background:#fff;box-shadow:0 1px 2px rgba(25,19,15,.04),0 14px 30px -24px rgba(25,19,15,.35);overflow:hidden}
-.wg2-job{position:relative;display:flex;align-items:center;gap:13px;width:100%;padding:15px 16px;border:0;border-top:1px solid rgba(25,19,15,.07);background:none;text-align:left;font:inherit;cursor:pointer;transition:background .15s}
-.wg2-job:first-child{border-top:0}
-.wg2-job:hover,.wg2-job:focus-visible{background:#fffaf6;outline:none}
-.wg2-job:focus-visible{box-shadow:inset 3px 0 0 var(--orange)}
-.wg2-job.done .wg2-icon{background:var(--orange);box-shadow:0 6px 14px -7px rgba(238,81,27,.8)}
-.wg2-job.done .wg2-icon svg{stroke:#fff}
-.wg2-job-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.wg2-job strong{font-size:14.5px;font-weight:680;color:var(--ink)}
-.wg2-job-body>span{font-size:12.5px;color:var(--ink-2);line-height:1.4}
-.wg2-state{flex:none;display:inline-flex;align-items:center;gap:6px;font-style:normal;font-size:11.5px;font-weight:720;white-space:nowrap}
-.wg2-state.on{padding:4px 9px 4px 8px;border-radius:999px;background:var(--ink);color:#fff}
-.wg2-state.on:before{content:'';width:6px;height:6px;border-radius:50%;background:var(--orange)}
-.wg2-state.go{color:var(--orange-d)}.wg2-state.go:after{content:'›';font-size:16px;line-height:0}
-.wg2-state.off{color:var(--ink-3)}
-.wg2-job-own{display:flex;align-items:center;gap:12px;width:100%;margin-bottom:24px;padding:11px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.5);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
-.wg2-job-own:hover,.wg2-job-own:focus-visible{border-color:var(--ink);background:#fff;outline:none}
-.wg2-job-own .wg2-icon{width:32px;height:32px;border-radius:50%;background:var(--ink)}.wg2-job-own .wg2-icon svg{width:16px;height:16px;stroke:#fff}
-.wg2-job-own>span:not(.wg2-icon):not(.wg2-job-arrow){display:flex;flex-direction:column;flex:1}.wg2-job-own strong{font-size:14px;color:var(--ink)}.wg2-job-own span span{font-size:12.5px;color:#6d6259}
-.wg2-job-arrow{color:#c9bdb3;font-size:20px;transition:color .15s,transform .15s}
-.wg2-job-own:hover .wg2-job-arrow{color:var(--orange);transform:translateX(2px)}
-
 /* one action's setup */
 .wg2-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wg2-jobs .wg2-head h1{margin:0;font-size:28px}
 .wg2-jobbar-back{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(25,19,15,.14);border-radius:50%;background:#fff;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
@@ -150,12 +127,12 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-bar [hidden],.ms-hub[hidden]{display:none}
 
 /* the map: agents, server, tools */
-.ms-grid{position:relative;display:grid;grid-template-columns:170px 280px minmax(240px,440px);gap:56px;align-items:start;padding:36px 28px 28px}
+.ms-grid{position:relative;display:grid;grid-template-columns:172px 330px minmax(220px,390px);gap:52px;align-items:start;padding:36px 28px 28px}
 .ms-agents,.ms-hub,.ms-app,.ms-panel,.ms-key,.ms-empty-tools{box-sizing:border-box;min-width:0;font-size:13px}
 .ms-agents{padding:18px 16px;border:1.5px dashed rgba(25,19,15,.35);border-radius:14px;background:rgba(255,255,255,.85);text-align:center}
 .ms-agents .wg2-icon{margin:0 auto 10px;width:42px;height:42px;border-radius:50%;background:#fff;border:1.5px solid var(--ink)}
-.ms-agents h3{margin:0;font-size:14px}.ms-agents p{margin:4px 0 0;color:var(--ink-2);font-size:12px;line-height:1.4}
-.ms-agents .ms-reach{display:inline-block;margin-top:12px;padding:3px 9px;border-radius:999px;background:#efe8e2;color:var(--ink-2);font-size:11px;font-weight:700}
+.ms-agents h3{margin:0;font-size:14px;line-height:1.25}
+.ms-agents .ms-reach{display:inline-block;margin:10px 0 0;padding:3px 9px;border-radius:999px;background:#efe8e2;color:var(--ink-2);font-size:11px;font-weight:700}
 .ms-agents .ms-reach.on{background:var(--orange-t);color:var(--orange-d)}
 .ms-agents small{display:block;margin-top:8px;color:var(--ink-3);font-size:11px}
 
@@ -167,13 +144,24 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-status i{width:7px;height:7px;border-radius:50%;background:rgba(255,255,255,.45)}
 .ms-status.on i{background:#4cd486;box-shadow:0 0 0 3px rgba(76,212,134,.2)}.ms-status.paused i{background:#ffb020}
 .ms-hub h3{margin:18px 0 6px;color:rgba(255,255,255,.5);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
-.ms-doors{list-style:none;margin:0;padding:0;display:grid;gap:4px}
-.ms-doors button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:10px;background:none;font:inherit;font-size:13.5px;color:rgba(255,255,255,.6);text-align:left;cursor:pointer;transition:background .15s,color .15s}
-.ms-doors button:hover{background:rgba(255,255,255,.07);color:#fff}
-.ms-doors .wg2-icon{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.07)}.ms-doors .wg2-icon svg{width:15px;height:15px;stroke:rgba(255,255,255,.6)}
-.ms-doors span:not(.wg2-icon){flex:1}
-.ms-doors em{font-style:normal;font-size:11px;font-weight:700;color:rgba(255,255,255,.4)}
-.ms-doors button.on{color:#fff}.ms-doors button.on .wg2-icon{background:var(--orange)}.ms-doors button.on .wg2-icon svg{stroke:#fff}.ms-doors button.on em{color:#ffb59c}
+.ms-doors{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.ms-door{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 0;border-radius:12px;transition:background .15s}
+.ms-door:hover{background:rgba(255,255,255,.06)}.ms-door.open{background:rgba(255,255,255,.1);box-shadow:inset 3px 0 0 var(--orange)}
+.ms-door-main{flex:1;min-width:0;display:flex;align-items:center;gap:11px;padding:6px 4px 6px 6px;border:0;background:none;font:inherit;color:#fff;text-align:left;cursor:pointer}
+.ms-door-main>span:not(.wg2-icon){flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ms-door-main strong{font-size:14px;font-weight:650}.ms-door-main small{font-size:11.5px;color:rgba(255,255,255,.5)}
+.ms-door-main b{color:rgba(255,255,255,.25);font-size:18px;font-weight:400;transition:color .15s,transform .15s}
+.ms-door-main:hover b{color:#fff;transform:translateX(2px)}
+.ms-door .wg2-icon{width:32px;height:32px;border-radius:9px;background:rgba(255,255,255,.08)}.ms-door .wg2-icon svg{width:16px;height:16px;stroke:rgba(255,255,255,.65)}
+.ms-door.on .wg2-icon{background:var(--orange)}.ms-door.on .wg2-icon svg{stroke:#fff}.ms-door.on small{color:#ffb59c}
+.ms-switch{flex:none;position:relative;width:42px;height:24px;padding:0;border:0;border-radius:999px;background:rgba(255,255,255,.18);cursor:pointer;transition:background .2s}
+.ms-switch i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.ms-switch[aria-checked=true]{background:var(--orange)}.ms-switch[aria-checked=true] i{transform:translateX(18px)}
+.ms-switch:disabled{opacity:.5;cursor:progress}
+.ms-switch:focus-visible,.ms-door-main:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.ms-door>.ra-button{padding:5px 12px;font-size:12px}
+.ms-tag{flex:none;font-style:normal;font-size:11px;font-weight:700;color:#ffb59c}
+.ms-hub.paused .ms-door.on .wg2-icon,.ms-hub.paused .ms-switch[aria-checked=true]{background:rgba(255,255,255,.3)}.ms-hub.paused .ms-door.on small{color:rgba(255,255,255,.5)}
 .ms-hub .ms-hint{margin:12px 0 0;color:rgba(255,255,255,.55);font-size:12px;line-height:1.4}
 .ms-hub .gp-bad{margin:12px 0 0;color:#ff9c80}
 
@@ -221,8 +209,8 @@ aside.right.ws-on{background:#fdfdf9}
 
 /* narrower paper: the server and its tools side by side, then one column */
 @container (max-width:900px){
-  .ms-grid{grid-template-columns:260px minmax(0,1fr);gap:20px 48px}
+  .ms-grid{grid-template-columns:320px minmax(0,1fr);gap:20px 44px}
   .ms-agents{grid-column:1/-1;display:flex;align-items:center;gap:12px;text-align:left}
-  .ms-agents .wg2-icon{margin:0}.ms-agents p{margin:0}.ms-agents .ms-reach{margin:0 0 0 auto}.ms-agents small{margin:0}
+  .ms-agents .wg2-icon{margin:0}.ms-agents .ms-reach{margin:0 0 0 auto}
 }
-@container (max-width:600px){.ms-grid{grid-template-columns:minmax(0,1fr);padding:24px 18px}.ms-agents{flex-wrap:wrap}.ms-two{grid-template-columns:1fr}.ms-below{padding:0 18px 32px}}
+@container (max-width:640px){.ms-grid{grid-template-columns:minmax(0,1fr);padding:24px 18px}.ms-agents{flex-wrap:wrap}.ms-two{grid-template-columns:1fr}.ms-below{padding:0 18px 32px}}
