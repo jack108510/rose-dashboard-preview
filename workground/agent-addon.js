@@ -73,15 +73,15 @@
     { id: 'callback', title: 'Ask for a call back', line: 'You get in touch', on: () => server.callback, status: () => (server.callback ? 'On' : 'Off') },
   ];
 
-  // ---- left: the list, one action's setup, or the chat ----
-  const left = thread.parentElement, side = el('section', { className: 'wg2-jobs', 'aria-label': 'What customers\' agents can do' }), bar = el('div', { className: 'wg2-jobbar' });
-  left.insertBefore(side, thread); left.insertBefore(bar, thread);
+  // ---- the left side is only Rose's chat. A route's details open in a drawer over the map. ----
+  const side = el('section', { className: 'wg2-jobs' }), drawer = el('div', { className: 'ms-drawer', role: 'dialog', 'aria-label': 'Route details', hidden: true }, side);
+  right.append(drawer);
+  document.addEventListener('keydown', event => { if (event.key === 'Escape' && at !== 'chat') go('chat'); });
   let at = 'chat', draft = null, formError = '', saved = '', calendars = null, preview = null;
-  const go = to => { at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); drawSide(); if (server) drawHub(); if (to === 'chat') input.focus(); else side.scrollTop = 0; };
-  const back = label => el('div', { className: 'wg2-head' }, el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'Back', onclick: () => go('chat') }, '‹'), el('h1', {}, label));
+  const go = to => { at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
+  const back = label => el('div', { className: 'wg2-head' }, el('h1', {}, label), el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'Close', onclick: () => go('chat') }, '×'));
   function drawSide() {
-    document.body.classList.toggle('wg2-picking', at !== 'chat');
-    bar.replaceChildren();
+    drawer.hidden = at === 'chat';
     if (at === 'chat') return;
     if (!server) return side.replaceChildren(el('p', { className: 'wg2-jobs-lead', role: 'status' }, loaded ? trouble : 'Loading…'));
     side.replaceChildren(...{ booking: bookingView, answers: answersView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
@@ -96,11 +96,11 @@
     const max = el('input', { type: 'number', min: 0, value: server.maxAmount, id: 'q-max' });
     return [back('Ask for a quote'), el('p', { className: 'wg2-jobs-lead' }, 'You send the price. The customer has to agree before it counts.'),
       field('Send listed prices by themselves, up to ($)', max, 'Blank: you answer every quote.'),
-      el('div', { className: 'ra-row' }, button(server.quote ? 'Save' : 'Turn on', act(async () => { await saveRules({ quote: true, maxAmount: max.value === '' ? '' : Number(max.value) }); return 'Saved. It is on.'; }), true),
-        server.quote && button('Turn off', act(async () => { await saveRules({ quote: false }); return 'It is off.'; }))), note()];
+      el('div', { className: 'ra-row' }, button(server.quote ? 'Save' : 'Add it', act(async () => { await saveRules({ quote: true, maxAmount: max.value === '' ? '' : Number(max.value) }); return 'Saved. It is on.'; }), true),
+        server.quote && button('Remove', act(async () => { await saveRules({ quote: false }); return 'Removed.'; }))), note()];
   };
   const callbackView = () => [back('Ask for a call back'), el('p', { className: 'wg2-jobs-lead' }, 'Agents send a name, a way to reach them and why. You get in touch.'),
-    el('div', { className: 'ra-row' }, button(server.callback ? 'Turn off' : 'Turn on', act(async () => { const on = !server.callback; await saveRules({ callback: on }); return on ? 'It is on.' : 'It is off.'; }), true)), note()];
+    el('div', { className: 'ra-row' }, button(server.callback ? 'Remove' : 'Add it', act(async () => { const on = !server.callback; await saveRules({ callback: on }); return on ? 'Added.' : 'Removed.'; }), !server.callback)), note()];
 
   // ---- booking rules. Every field starts empty: nothing is decided for the owner. ----
   const DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
@@ -157,7 +157,7 @@
       on && el('div', { className: 'wg2-preview' }, el('strong', {}, 'See what a customer\'s agent sees'),
         el('div', { className: 'ra-row' }, server.booking.rules.services.map(s => button(s.name, act(async () => { preview = await api('opentimes', { service: s.name }); })))),
         preview && (preview.times.length ? el('ul', {}, preview.times.slice(0, 8).map(t => el('li', {}, new Date(t).toLocaleString([], { timeZone: preview.timezone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })))) : el('p', {}, 'No open times in the next two weeks.'))),
-      el('div', { className: 'wg2-actions' }, note(), el('div', { className: 'ra-row' }, button(on ? 'Save' : 'Save and turn on', saveBooking(true), true), on && button('Turn off', saveBooking(false))))];
+      el('div', { className: 'wg2-actions' }, note(), el('div', { className: 'ra-row' }, button(on ? 'Save' : 'Save and turn on', saveBooking(true), true), on && button('Remove', saveBooking(false))))];
   }
 
   // ---- right: the server, and what stays behind it ----
@@ -201,40 +201,22 @@
     const open = server.published && !server.paused;
     return [icon('agents'), el('h3', {}, 'Customers\' agents'), el('p', { className: `ms-reach${open ? ' on' : ''}` }, open ? 'Can reach you' : server.paused ? 'Paused' : 'Not published yet')];
   }
-  // The switches are the whole setup. A switch that needs something first opens it on the left.
-  async function flip(a) {
-    if (busy) return;
-    if (a.id === 'booking' && !a.on() && !server.booking.rules?.calendarId) return go('booking');
-    busy = true; drawHub();
-    let bad = '';
-    try {
-      // Booking switches with its saved rules, never an unsaved draft. Off leaves bookings already made alone.
-      if (a.id === 'booking') await api('savebooking', { rules: { ...server.booking.rules, on: !a.on() } });
-      else await saveRules({ [a.id]: !server[a.id] });
-    } catch (error) { bad = error.message; }
-    busy = false; await load();
-    if (bad) { trouble = bad; drawHub(); }
-  }
+  // A route is one thing customers' agents can do, added through Rose. Only added routes are drawn.
+  const routes = () => ACTIONS.filter(a => a.on());
   const limit = () => server.maxAmount !== '' && server.maxAmount != null;
-  function door(a) {
-    const on = a.on();
-    const sub = a.id === 'quote' && on && limit() ? `Sends prices up to $${server.maxAmount}` : a.id === 'booking' && on ? (server.booking.rules.approval === 'ask' ? 'Waits for your OK' : 'Straight into your calendar') : a.id === 'answers' && on ? `${server.facts} ${server.facts === 1 ? 'fact' : 'facts'}` : a.line;
-    const control = a.id === 'answers'
-      ? (on ? el('em', { className: 'ms-tag' }, 'Published') : button('Publish', () => go('answers'), true))
-      : el('button', { type: 'button', role: 'switch', className: 'ms-switch', 'aria-checked': String(on), 'aria-label': a.title, disabled: busy, onclick: () => flip(a) }, el('i'));
-    const settings = a.id !== 'callback';
-    return el('li', { className: `ms-door${on ? ' on' : ''}${at === a.id ? ' open' : ''}` },
-      el('button', { type: 'button', className: 'ms-door-main', onclick: () => (settings ? go(a.id) : flip(a)), title: settings ? 'Settings' : '' }, icon(a.id), el('span', {}, el('strong', {}, a.title), el('small', {}, sub)), settings && el('b', { 'aria-hidden': 'true' }, '›')),
-      control);
-  }
+  const subOf = a => (a.id === 'quote' && limit() ? `Sends prices up to $${server.maxAmount}` : a.id === 'booking' ? (server.booking.rules.approval === 'ask' ? 'Waits for your OK' : 'Straight into your calendar') : a.id === 'answers' ? `${server.facts} ${server.facts === 1 ? 'fact' : 'facts'}` : a.line);
+  const door = a => el('li', { className: `ms-door on${at === a.id ? ' open' : ''}`, 'data-route': a.id },
+    el('button', { type: 'button', className: 'ms-door-main', onclick: () => go(a.id) }, icon(a.id), el('span', {}, el('strong', {}, a.title), el('small', {}, subOf(a))), el('b', { 'aria-hidden': 'true' }, '›')));
+  // "Add" starts the conversation with Rose; she builds the route.
+  const addRoute = () => { go('chat'); input.value = 'Let customers\' agents '; input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
   function hubView() {
-    const none = !ACTIONS.some(a => a.on()), state = server.paused ? 'paused' : server.published ? 'on' : '';
+    const list = routes(), state = server.paused ? 'paused' : server.published ? 'on' : '';
     return [
       el('div', { className: 'ms-title' }, el('span', { className: 'ms-mark' }, el('img', { src: logoSrc(), alt: '' })), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
-      el('h3', {}, 'Customers\' agents can'),
-      el('ul', { className: 'ms-doors' }, ACTIONS.map(door)),
-      none && el('p', { className: 'ms-hint' }, 'Switch one on to start.'),
+      el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
+      list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : null,
+      el('button', { type: 'button', className: 'ms-add', onclick: addRoute }, '+ Add something agents can do'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
     ].filter(Boolean);
   }
@@ -258,23 +240,29 @@
       server.keys.length ? panel('Keys', el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, k.name, el('small', {}, `${k.apps ? 'Your own agent, from before. It can use tool calls you allowed.' : 'Customer\'s agent'} · added ${window.timeAgo(k.createdAt)}`)), button('Remove', () => then('revoke', { key: k.id })))))) : null,
     ].filter(Boolean);
   }
-  // Each tool says what customers' agents get from it, and what they never do. A tool nothing uses stays small.
-  function toolCard(toolkit) {
-    const calendar = toolkit === 'googlecalendar', live = calendar && bookingOn(), logo = el('span', { className: 'gp-icon' });
-    logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); // the old page's own helper, which escapes
-    const lines = (list, kind) => el('ul', { className: 'wg2-can' }, list.map(t => el('li', { className: kind }, t)));
-    const card = el('section', { className: `ms-app${live && !server.paused ? ' live' : ''}${calendar ? '' : ' quiet'}`, 'aria-label': nameOf(toolkit) },
-      el('header', {}, logo, el('div', {}, el('h3', {}, nameOf(toolkit)), el('span', {}, live ? `Bookings · ${server.booking.rules.calendarName || 'your calendar'}` : 'Private · not used')), calendar && button(live ? 'Edit' : 'Set up booking', () => go('booking'), !live)),
-      calendar && el('div', { className: 'ms-two' },
-        el('div', {}, el('h4', {}, 'Agents can'), live ? lines(['See open times', 'Hold a time', server.booking.rules.approval === 'ask' ? 'Book, which waits for your OK' : 'Book inside your rules', 'Cancel their own booking'], 'yes') : el('p', {}, 'Nothing yet')),
-        el('div', {}, el('h4', {}, 'They never'), lines(['See your events', 'Change your events'], 'no'))));
-    card.dataset.app = toolkit;
-    return card;
+  // Where each route lands. Google Calendar says what agents can and never do there; tools no route uses stay private.
+  const lines = (list, kind) => el('ul', { className: 'wg2-can' }, list.map(t => el('li', { className: kind }, t)));
+  const toolLogo = toolkit => { const logo = el('span', { className: 'gp-icon' }); logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); return logo; }; // the old page's own helper, which escapes
+  function landings() {
+    const on = new Set(routes().map(a => a.id)), out = [], waiting = waitingRequests().length + server.booking.bookings.filter(b => b.state === 'waiting').length;
+    if (on.has('answers')) out.push(el('section', { className: 'ms-app', 'data-for': 'answers' }, el('header', {}, icon('answers'), el('div', {}, el('h3', {}, 'Your facts'), el('span', {}, `Answers come only from these ${server.facts}`)))));
+    if (on.has('booking')) {
+      const live = !server.paused;
+      out.push(el('section', { className: `ms-app${live ? ' live' : ''}`, 'data-for': 'booking', 'data-app': 'googlecalendar', 'aria-label': nameOf('googlecalendar') },
+        el('header', {}, toolLogo('googlecalendar'), el('div', {}, el('h3', {}, nameOf('googlecalendar')), el('span', {}, server.booking.rules.calendarName || 'Your calendar'))),
+        el('div', { className: 'ms-two' },
+          el('div', {}, el('h4', {}, 'Agents can'), lines(['See open times', 'Hold a time', server.booking.rules.approval === 'ask' ? 'Book, which waits for your OK' : 'Book inside your rules', 'Cancel their own booking'], 'yes')),
+          el('div', {}, el('h4', {}, 'They never'), lines(['See your events', 'Change your events'], 'no')))));
+    }
+    if (on.has('quote') || on.has('callback')) out.push(el('section', { className: 'ms-app', 'data-for': 'quote callback' }, el('header', {}, icon('callback'), el('div', {}, el('h3', {}, 'You'), el('span', {}, waiting ? `${waiting} waiting for you` : 'Requests wait for you, below')))));
+    const spare = server.apps.filter(k => !(k === 'googlecalendar' && on.has('booking')));
+    if (spare.length) out.push(el('div', { className: 'ms-private' }, el('h4', {}, 'Private · agents cannot use'), el('div', {}, spare.map(k => el('span', { className: 'ms-chip' }, toolLogo(k), nameOf(k))))));
+    return out;
   }
   function drawHub() {
     // Redrawing must not lose a keyboard user's place on the switches.
     const held = hub.contains(document.activeElement) ? [document.activeElement.className, document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent] : hub.held;
-    if (server) { hub.classList.toggle('paused', server.paused); hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); }
+    if (server) { hub.classList.toggle('paused', server.paused); hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); cards.replaceChildren(...landings()); }
     else hub.replaceChildren(el('p', { className: trouble ? 'gp-bad' : '' }, trouble || 'Loading…'));
     hub.held = held;
     const again = held && (document.activeElement === document.body || hub.contains(document.activeElement)) && [...hub.querySelectorAll('button')].find(b => b.className === held[0] && (b.getAttribute('aria-label') ?? b.textContent) === held[1]);
@@ -284,7 +272,6 @@
   function drawAll() {
     crumbName.textContent = server?.name || '';
     drawHub();
-    cards.replaceChildren(...(server?.apps.length ? server.apps.map(toolCard) : server ? [el('div', { className: 'ms-empty-tools' }, el('h3', {}, 'No tools yet'), el('p', {}, 'Booking needs Google Calendar.'), button('Connect Google Calendar', () => connectTool('googlecalendar'), true))] : []));
     // A form someone is filling in is never redrawn under them.
     if (!drawn || (at === 'booking' && !(side.contains(document.activeElement) && document.activeElement.matches('input,select')))) drawSide();
     drawn = Boolean(server);
@@ -293,18 +280,23 @@
     wire();
   }
   const baseTitle = document.title;
-  let drawn = false;
-  // Wires only while the three columns sit side by side.
+  let drawn = false, known = null;
+  // Each route is a wire from customers' agents into the server, and on to where it lands. A new route draws itself in.
   function wire() {
-    const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), guest = visitors.getBoundingClientRect(), y0 = from.top - box.top + 40;
-    const line = (d, live) => { const path = document.createElementNS(SVG, 'path'); path.setAttribute('d', d); path.setAttribute('class', live ? 'live' : ''); return path; };
-    const out = [];
-    if (server && guest.width && guest.right < from.left && Math.abs(guest.top - from.top) < 4) out.push(line(`M${guest.right - box.left} ${y0}H${from.left - box.left}`, server.published && !server.paused));
-    for (const card of cards.querySelectorAll('.ms-app')) {
-      const to = card.getBoundingClientRect(); if (to.left <= from.right) continue;
-      // Straight across when the card sits beside the server, an elbow when it is lower down.
-      const x1 = from.right - box.left, x2 = to.left - box.left, mid = (x1 + x2) / 2, y2 = to.top - box.top + Math.min(34, to.height / 2), y1 = Math.min(Math.max(y2, y0), from.bottom - box.top - 30);
-      out.push(line(`M${x1} ${y1}H${mid}V${y2}H${x2}`, card.classList.contains('live')));
+    if (!server) return wires.replaceChildren();
+    const box = sheet.getBoundingClientRect(), from = hub.getBoundingClientRect(), guest = visitors.getBoundingClientRect(), x = r => r - box.left, y = r => r - box.top;
+    const beside = guest.width && guest.right < from.left && Math.abs(guest.top - from.top) < 4, now = new Set(routes().map(a => a.id)), fresh = known ? [...now].filter(id => !known.has(id)) : [];
+    known = now;
+    const open = server.published && !server.paused, out = [];
+    const line = (d, live, grow) => { const path = document.createElementNS(SVG, 'path'); path.setAttribute('d', d); path.setAttribute('class', `${live ? 'live' : ''}${grow ? ' grow' : ''}`); return path; };
+    for (const row of hub.querySelectorAll('[data-route]')) {
+      const id = row.dataset.route, r = row.getBoundingClientRect(), ry = y(r.top + r.height / 2), grow = fresh.includes(id);
+      if (beside) { const gx = x(guest.right), gy = y(guest.top) + 40, mid = (gx + x(from.left)) / 2; out.push(line(`M${gx} ${gy}H${mid}V${ry}H${x(from.left)}`, open, grow)); }
+      const land = [...cards.querySelectorAll('[data-for]')].find(c => c.dataset.for.split(' ').includes(id));
+      if (!land) continue;
+      const t = land.getBoundingClientRect(); if (t.left <= from.right) continue;
+      const lx = x(from.right), tx = x(t.left), ty = y(t.top) + Math.min(30, t.height / 2), mid = (lx + tx) / 2;
+      out.push(line(`M${lx} ${ry}H${mid}V${ty}H${tx}`, !server.paused, grow));
     }
     wires.replaceChildren(...out);
   }
@@ -312,13 +304,31 @@
 
   // ---- Rose's chat: she answers and proposes; a button does it ----
   const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
-  const ideas = el('div', { className: 'ra-ideas' }, button('What do you suggest?', () => say('What do you suggest?')));
+  // Starters: each begins a conversation in which Rose builds that route.
+  const STARTERS = [['booking', 'Book appointments', 'Let customers\' agents book appointments'], ['quote', 'Ask for quotes', 'Let customers\' agents ask for a quote'], ['callback', 'Ask for a call back', 'Let customers\' agents ask me to call back'], ['answers', 'Answer questions', 'Let customers\' agents ask questions about my business']];
+  const ideas = el('div', { className: 'ra-ideas' }, el('p', {}, 'Add something agents can do'), el('div', {}, STARTERS.map(([id, label, text]) => el('button', { type: 'button', className: 'ra-starter', onclick: () => say(text) }, icon(id), label))),
+    el('button', { type: 'button', className: 'ra-suggest', onclick: () => say('What do you suggest?') }, 'What do you suggest?'));
   document.getElementById('emptyState')?.append(ideas);
   const LABEL = { quote: 'Quote requests', callback: 'Call back requests', paused: 'Pause everything', maxAmount: 'Send listed prices by themselves up to' };
   const shown = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? 'never, you answer each one' : `$${value}`);
+  // Rose's offer to add a route builds it with one press. Booking rules she gathered are saved as they are;
+  // anything still missing opens in the drawer on the map, with what the server said.
+  function buildButtons(said, doIt) {
+    const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
+    if (a.on() && !said.booking) return [button(`Open "${a.title}"`, () => go(a.id))];
+    if (a.id === 'answers') return [doIt('Publish', async () => { await api('publish'); await load(); }, 'Published. It is on the map.')];
+    if (a.id !== 'booking') return [doIt('Build it', () => saveRules({ [a.id]: true }), done)];
+    const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
+    if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
+    return [button('Build it', async event => {
+      event.target.disabled = true;
+      try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; await load(); event.target.replaceWith(el('small', { role: 'status' }, done)); }
+      catch (error) { draft = rules; go('booking'); formError = error.message; drawSide(); event.target.replaceWith(el('small', { role: 'status' }, 'Almost: fill in the rest on the right.')); }
+    }, true)];
+  }
   function offer(said) {
     document.querySelectorAll('.ra-choices').forEach(x => x.remove()); // options from an earlier reply are out of date
-    const title = ACTIONS.find(a => a.id === said.open)?.title, choices = said.choices ?? [];
+    const choices = said.choices ?? [];
     if (!said.change && !said.open && !said.step && !said.connect && !choices.length) return;
     const wait = setInterval(() => {
       const bubble = [...document.querySelectorAll('#messages .turn.assistant .bubble')].at(-1);
@@ -330,10 +340,7 @@
       if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
       else if (said.step === 'publish') row.append(doIt('Publish', async () => { await api('publish'); await load(); }, 'Published.'));
       else if (said.connect) row.append(button('Connect Google Calendar', () => connectTool(said.connect), true));
-      else if (said.open) row.append(button(said.booking ? 'Check these rules' : `Open "${title}"`, () => {
-        if (said.booking) draft = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking) };
-        go(said.open);
-      }, true));
+      else if (said.open) row.append(...buildButtons(said, doIt));
       if (row.childElementCount) { box.append(...(said.change ? [el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`)))] : []), row); bubble.append(box); }
       if (choices.length) bubble.append(el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c)))));
       bubble.lastElementChild?.scrollIntoView({ block: 'nearest' });

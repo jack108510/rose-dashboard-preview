@@ -34,9 +34,7 @@ body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) au
 }
 
 /* ---- left: what customers' agents can do ---- */
-.wg2-jobs{display:none;padding:30px 22px 0;overflow:auto;scrollbar-width:thin}
-body.wg2-picking .wg2-jobs{display:block}
-body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-jobbar{display:none!important}
+.wg2-jobs{padding:22px 22px 0}
 .wg2-eyebrow{display:flex;align-items:center;gap:8px;margin:0 0 12px;color:var(--orange-d);font-size:11px;font-weight:780;letter-spacing:.16em;text-transform:uppercase}
 .wg2-eyebrow:before{content:'';width:18px;height:2px;background:var(--orange)}
 .wg2-jobs h1{margin:0 0 12px;font-family:Georgia,'Times New Roman',serif;font-size:32px;font-weight:500;line-height:1.05;letter-spacing:-.015em;color:var(--ink)}
@@ -45,7 +43,7 @@ body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-j
 .wg2-icon svg{width:19px;height:19px;fill:none;stroke:var(--ink);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 
 /* one action's setup */
-.wg2-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}.wg2-jobs .wg2-head h1{margin:0;font-size:28px}
+.wg2-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.wg2-jobs .wg2-head h1{margin:0;font-size:28px}
 .wg2-jobbar-back{flex:none;display:grid;place-items:center;width:32px;height:32px;border:1px solid rgba(25,19,15,.14);border-radius:50%;background:#fff;font-size:18px;line-height:1;color:var(--ink);cursor:pointer;transition:border-color .15s,color .15s}
 .wg2-jobbar-back:hover,.wg2-jobbar-back:focus-visible{border-color:var(--orange);color:var(--orange);outline:none}
 .wg2-step{margin:0 0 12px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
@@ -214,3 +212,32 @@ aside.right.ws-on{background:#fdfdf9}
   .ms-agents .wg2-icon{margin:0}.ms-agents .ms-reach{margin:0 0 0 auto}
 }
 @container (max-width:640px){.ms-grid{grid-template-columns:minmax(0,1fr);padding:24px 18px}.ms-agents{flex-wrap:wrap}.ms-two{grid-template-columns:1fr}.ms-below{padding:0 18px 32px}}
+
+/* a route's details: a drawer over the map */
+.ms-drawer{position:absolute;top:60px;right:0;bottom:0;z-index:6;width:min(400px,100%);overflow:auto;scrollbar-width:thin;background:#faf4ee;border-left:1px solid var(--line);box-shadow:-24px 0 48px -28px rgba(25,19,15,.45);animation:ms-in .22s ease-out}
+.ms-drawer[hidden]{display:none}
+@keyframes ms-in{from{transform:translateX(24px);opacity:0}}
+.ms-drawer .wg2-actions{background:linear-gradient(rgba(250,244,238,0),#faf4ee 14px)}
+
+/* routes on the server card */
+.ms-add{display:block;width:100%;margin-top:10px;padding:11px;border:1.5px dashed rgba(255,255,255,.25);border-radius:12px;background:none;font:inherit;font-size:13px;font-weight:650;color:rgba(255,255,255,.75);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
+.ms-add:hover,.ms-add:focus-visible{border-color:var(--orange);color:#fff;background:rgba(255,87,34,.12);outline:none}
+.ms-door-main b{margin-right:4px}
+.ms-app header>.wg2-icon{width:34px;height:34px;border-radius:10px;background:#f1e9e2}
+.ms-private{padding:4px 2px}
+.ms-private h4{margin:0 0 8px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ms-private>div{display:flex;flex-wrap:wrap;gap:6px}
+.ms-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px 4px 5px;border:1px dashed rgba(25,19,15,.3);border-radius:999px;background:rgba(255,255,255,.9);font-size:12px;font-weight:600;color:var(--ink-2)}
+.ms-chip .gp-icon{width:20px;height:20px}.ms-chip .gp-icon img{width:16px;height:16px}
+.gp-wires path.grow{stroke-dasharray:1200;stroke-dashoffset:1200;animation:ms-grow 1.1s ease-out forwards}
+@keyframes ms-grow{to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.gp-wires path.grow{animation:none;stroke-dashoffset:0}.ms-drawer{animation:none}}
+
+/* chat starters */
+.ra-ideas{margin-top:22px}
+.ra-ideas>p{margin:0 0 10px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ra-ideas>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ra-starter{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:13px;font-weight:650;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,transform .15s}
+.ra-starter:hover,.ra-starter:focus-visible{border-color:var(--orange);transform:translateY(-1px);outline:none}
+.ra-starter .wg2-icon{width:28px;height:28px;border-radius:8px;background:var(--orange-t)}.ra-starter .wg2-icon svg{width:15px;height:15px;stroke:var(--orange-d)}
+.ra-suggest{margin-top:12px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:650;color:var(--orange-d);cursor:pointer}.ra-suggest:hover{text-decoration:underline}
