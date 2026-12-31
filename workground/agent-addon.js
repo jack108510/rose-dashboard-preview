@@ -238,7 +238,7 @@
     drawHub();
     cards.replaceChildren(...(server?.apps.length ? server.apps.map(toolCard) : server ? [el('div', { className: 'ms-empty-tools' }, el('h3', {}, 'No tools connected'), el('p', {}, 'Answers, quotes and call backs work without one. To take bookings, connect Google Calendar.'), button('Connect Google Calendar', () => connectTool('googlecalendar'), true))] : []));
     // A form someone is filling in is never redrawn under them.
-    if (at === 'list' || !drawn || (at === 'booking' && !side.contains(document.activeElement))) drawSide();
+    if (at === 'list' || !drawn || (at === 'booking' && !(side.contains(document.activeElement) && document.activeElement.matches('input,select')))) drawSide();
     drawn = Boolean(server);
     const n = server ? waitingRequests().length + server.booking.bookings.filter(b => b.state === 'waiting').length : 0;
     document.title = n ? `(${n}) ${baseTitle}` : baseTitle;
