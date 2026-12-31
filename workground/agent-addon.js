@@ -591,8 +591,9 @@
     posts: 'M4 10v4l12 5V5L4 10z M16 9a3 3 0 0 1 0 6 M7 14l1 5h3l-1-4', other: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' };
   const icon = id => { const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', ICONS[id] || ICONS.other); svg.append(path); return el('span', { className: 'wg2-icon' }, svg); };
-  const logos = list => el('span', { className: 'wg2-logos' }, list.slice(0, 4).map(k => { const src = window.logoFor?.(nameOf(k), '')?.[0];
-    return src ? el('img', { src, alt: nameOf(k), title: nameOf(k), referrerPolicy: 'no-referrer' }) : el('b', { title: nameOf(k) }, nameOf(k).slice(0, 1)); }));
+  // The same logos the tool cards on the right use (the old page's own helper, which escapes).
+  const logos = list => el('span', { className: 'wg2-logos' }, list.slice(0, 4).map(k => { const chip = el('span', { className: 'wg2-logo', title: nameOf(k) });
+    chip.innerHTML = window.workflowLogoHtml ? window.workflowLogoHtml(k, nameOf(k)) : ''; return chip; }));
   function showJobs() {
     job = null;
     document.body.classList.add('wg2-picking');
@@ -601,10 +602,11 @@
     const card = j => el('button', { type: 'button', className: `wg2-job${j.calls ? ' done' : ''}`, onclick: () => pickJob(j) },
       icon(j.id),
       el('span', { className: 'wg2-job-body' }, el('strong', {}, j.title), el('span', {}, j.line),
-        el('span', { className: 'wg2-job-foot' }, logos(j.calls ? j.ready : j.ready),
+        el('span', { className: 'wg2-job-foot' }, el('span', { className: 'wg2-uses' }, logos(j.ready), el('small', {}, j.ready.map(nameOf).join(', '))),
           el('em', { className: j.calls ? 'set' : 'go' }, j.calls ? (j.agents ? `Set up · ${j.agents} agent${j.agents === 1 ? '' : 's'}` : 'Set up · make its agent') : 'Set up'))),
       el('span', { className: 'wg2-job-arrow', 'aria-hidden': 'true' }, '›'));
-    const row = j => el('button', { type: 'button', className: 'wg2-job-row', onclick: () => pickJob(j) }, icon(j.id), el('strong', {}, j.title), logos(j.apps), el('em', {}, 'Connect'));
+    const row = j => el('button', { type: 'button', className: 'wg2-job-row', onclick: () => pickJob(j) }, icon(j.id),
+      el('span', {}, el('strong', {}, j.title), el('small', {}, `Needs ${j.apps.slice(0, 2).map(nameOf).join(' or ')}`)), el('em', {}, 'Connect ›'));
     jobsPanel.replaceChildren(
       el('p', { className: 'wg2-eyebrow' }, 'Jobs for your agents'),
       el('h1', {}, `What should agents do for ${server?.name || 'your business'}?`),
