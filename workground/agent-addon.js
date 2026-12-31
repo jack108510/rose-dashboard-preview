@@ -510,7 +510,8 @@
     el('details', { className: 'ra-exact' }, el('summary', {}, total === 1 ? 'See the exact call' : `See all ${total} calls`),
       calls.map(a => [el('b', {}, `${HOW[a.mode]}: ${nameOf(a.toolkit)}`), el('ul', {}, a.list.map(t => el('li', {}, callName(t, a.toolkit))))]).flat())];
   }
-  function offer(said) {
+  // forJob: the job that was open when the owner asked. They may have moved to another one before pressing Apply.
+  function offer(said, forJob) {
     const access = ['allow', 'ask', 'block'].flatMap(m => (said.access ?? []).filter(a => a.mode === m)), choices = said.choices ?? [];
     document.querySelectorAll('.ra-choices').forEach(x => x.remove()); // options from an earlier reply are out of date
     if (!said.change && !said.step && !said.connect && !access.length && !choices.length) return;
@@ -524,13 +525,12 @@
         const finish = (text, more) => box.replaceChildren(...[el('small', { role: 'status' }, text), more && el('div', { className: 'ra-choices' }, button('What else do you suggest?', () => say('What else do you suggest?')))].filter(Boolean));
         const go = (label, work, done) => button(label, async () => {
           box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-          const forJob = job;
           try { await work(); finish(done(), access.length); if (forJob && access.length) { box.append(agentMaker(forJob)); loadJobs(); } } catch (error) { finish(`Not done: ${error.message}`); }
           await draw().catch(failed);
         }, true);
         const row = el('div', { className: 'ra-row' });
         if (access.length || said.change) row.append(go('Apply', async () => {
-          for (const { toolkit, tools, mode } of access) server = await api('mode', { toolkit, tools, mode, ...(job ? { job: job.id } : {}) });
+          for (const { toolkit, tools, mode } of access) server = await api('mode', { toolkit, tools, mode, ...(forJob ? { job: forJob.id } : {}) });
           if (said.change) { view = await api('state'); await api('rules', settings(said.change)); }
         }, () => (access.length || view.business.published ? 'Done. It is in effect now.' : 'Saved. Publish when you want customers\' agents to see it.')));
         else if (said.step === 'publish') row.append(go('Publish', publish, () => 'Published.'));
@@ -552,9 +552,10 @@
     if (options.approvedPlan || attached) return builder(command, options);
     const history = typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10);
     const names = Object.fromEntries((server?.apps ?? []).map(a => [a.toolkit, nameOf(a.toolkit)]));
+    const forJob = job;
     try {
-      const said = await api('command', { message: command, history, names, ...(job ? { job: job.id } : {}) });
-      offer(said);
+      const said = await api('command', { message: command, history, names, ...(forJob ? { job: forJob.id } : {}) });
+      offer(said, forJob);
       return said.reply || 'Rose did not answer that. Please send it again.';
     } catch (error) { return `I could not answer just now: ${error.message}. Nothing was changed. You can still use Edit on each tool.`; }
   };
