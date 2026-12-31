@@ -79,13 +79,50 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && at !== 'chat') go('chat'); });
   let resume = false; // rules are waiting for a calendar
   let at = 'chat', draft = null, formError = '', saved = '', calendars = null, preview = null;
-  const go = to => { at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); if (to === 'answers') loadInfo(); if (to === 'tools') { ending = ''; loadTools(); } drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
+  const go = to => { if (to !== 'info') deleting = false; at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); if (to === 'answers') loadInfo(); if (to === 'tools') { ending = ''; loadTools(); } drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
   const back = label => el('div', { className: 'wg2-head' }, el('h1', {}, label), el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'Close', onclick: () => go('chat') }, '×'));
   function drawSide() {
     drawer.hidden = at === 'chat';
     if (at === 'chat') return;
     if (!server) return side.replaceChildren(el('p', { className: 'wg2-jobs-lead', role: 'status' }, loaded ? trouble : 'Loading…'));
-    side.replaceChildren(...{ booking: bookingView, answers: answersView, tools: toolsView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
+    side.replaceChildren(...{ booking: bookingView, answers: answersView, tools: toolsView, info: infoView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
+  }
+  // ---- the server's address and how to share it; deleting it, after typing its name ----
+  let deleting = false, confirmName = '';
+  const copyBox = (label, text, hint) => el('div', { className: 'ms-copy' }, el('span', {}, label), el('code', {}, text),
+    el('div', { className: 'ra-row' }, button('Copy', event => { navigator.clipboard.writeText(text).then(() => { event.target.textContent = 'Copied'; }, () => { event.target.textContent = 'Select and copy it'; }); })), hint && el('small', {}, hint));
+  function infoView() {
+    const name = server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business';
+    return [back('MCP server info'),
+      el('p', { className: 'wg2-jobs-lead' }, server.paused ? 'Paused. Customers\' agents cannot do anything here until you resume.' : server.published ? 'Open. Customers\' agents can reach it at this address.' : 'Not published yet. Customers\' agents can reach this address once you publish.'),
+      copyBox('MCP address', server.endpoint, 'Give this to anyone whose agent should reach you.'),
+      server.snippet && copyBox('Add to your website', server.snippet, 'Put it in your site\'s <head>. Agents that visit your site find this server from it.'),
+      server.agentJson && el('p', { className: 'ms-small' }, 'Discovery file: ', el('a', { href: server.agentJson, target: '_blank', rel: 'noopener' }, server.agentJson.replace(/^https:\/\//, ''))),
+      copyBox('Try it in Claude Code', `claude mcp add --transport http ${name} ${server.endpoint}`, 'Acts like a customer\'s agent. Works once it is published.'),
+      deleteSection()];
+  }
+  function deleteSection() {
+    if (!deleting) return el('section', { className: 'ms-danger' }, el('h2', {}, 'Delete this MCP server'), el('p', {}, 'Removes its address, routes and keys for good.'),
+      button('Delete this MCP server', () => { deleting = true; confirmName = ''; formError = ''; drawSide(); side.querySelector('.ms-danger input')?.focus(); }));
+    const open = server.booking.bookings.filter(b => ['waiting', 'held'].includes(b.state)).length + waitingRequests().length;
+    const kept = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).length;
+    const box = el('input', { value: confirmName, autocomplete: 'off', spellcheck: false, id: 'ms-confirm' });
+    const remove = button('Delete forever', async () => {
+      if (busy || box.value.trim() !== server.name) return;
+      busy = true; remove.disabled = true; formError = '';
+      try { await api('delete', { server: server.id, confirm: box.value.trim() }); location.href = 'v2.html'; }
+      catch (error) { formError = error.message; busy = false; drawSide(); }
+    });
+    remove.classList.add('ms-delete'); remove.disabled = box.value.trim() !== server.name;
+    box.oninput = () => { confirmName = box.value; remove.disabled = box.value.trim() !== server.name; };
+    box.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); remove.click(); } };
+    return el('section', { className: 'ms-danger open', role: 'alertdialog', 'aria-label': 'Delete this MCP server' }, el('h2', {}, `Delete ${server.name}?`),
+      el('ul', {}, el('li', {}, 'Its MCP address stops working right away, and every agent key with it.'), el('li', {}, 'Its routes, facts and listing are removed. This cannot be undone.'),
+        open ? el('li', { className: 'warn' }, `${open} ${open === 1 ? 'request is' : 'requests are'} still waiting for you and will be dropped.`) : null,
+        el('li', {}, kept ? `${kept} upcoming ${kept === 1 ? 'booking stays' : 'bookings stay'} in your calendar. Customers are not told.` : 'Bookings already in your calendar stay there.'),
+        el('li', {}, 'Your connected tools stay connected to your Rose account.')),
+      el('label', { htmlFor: 'ms-confirm' }, 'Type ', el('b', {}, server.name), ' to confirm'), box, note(),
+      el('div', { className: 'ra-row' }, remove, button('Cancel', () => { deleting = false; confirmName = ''; formError = ''; drawSide(); })));
   }
   const note = () => [formError && el('p', { className: 'gp-bad', role: 'alert' }, formError), saved && el('p', { className: 'wg2-saved', role: 'status' }, saved)];
   const act = work => async () => { if (busy) return; formError = ''; saved = ''; busy = true; try { saved = await work() || ''; } catch (error) { formError = error.message; } busy = false; drawSide(); if (server) drawHub(); };
@@ -302,6 +339,8 @@
       el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
       // What Rose knows the business from. The server reads the website; the host comes from it, as text.
       siteLine(),
+      // Where customers' agents reach this server. Pressing it opens everything needed to share it.
+      el('button', { type: 'button', className: `ms-addr${at === 'info' ? ' open' : ''}`, onclick: () => go('info') }, el('small', {}, 'MCP address'), el('span', {}, server.endpoint.replace(/^https:\/\//, '')), el('b', { 'aria-hidden': 'true' }, '›')),
       el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
       list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : el('p', { className: 'ms-hint' }, 'Pick a possible route, or tell Rose.'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
