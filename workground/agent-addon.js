@@ -203,7 +203,7 @@
       try {
         const out = await api('connect', { toolkit: a.slug, mode: way.mode, values });
         if (out.url) { if (tab) tab.location.href = out.url; else window.open(out.url, '_blank', 'noopener'); asking = null; watchSignIn(a.slug); drawTools(); return; }
-        tab?.close(); server = out; asking = null; saved = out.connected ? `${name} is connected to this server.` : `${name} did not finish connecting. Try again.`; drawSide(); drawHub();
+        tab?.close(); server = out; asking = null; saved = out.connected ? `${name} is connected to this server.` : `${name} did not finish connecting. Try again.`; if (out.connected) finder.value = ''; drawSide(); drawAll();
       } catch (error) { tab?.close(); a.error = error.message; go.disabled = false; drawTools(); }
     } },
       el('p', {}, way.oauth ? `${name} opens in a new tab to sign in. It connects to this MCP server only.` : `Connects to this MCP server only. What you type goes straight to ${name}'s connection and is not shown or kept here.`),
@@ -226,7 +226,7 @@
   async function loadTools() { try { book = await api('tools'); } catch (error) { book = { all: [], error: error.message }; } if (at === 'tools') drawTools(); }
   function drawTools() {
     const mine = server.apps;
-    if (waitingFor && mine.includes(waitingFor)) waitingFor = '';
+    if (waitingFor && mine.includes(waitingFor)) { waitingFor = ''; finder.value = ''; }
     mineBox.replaceChildren(...(mine.length ? mine.map(slug => {
       const name = nameFor(slug), used = slug === 'googlecalendar' && bookingOn();
       if (ending === slug) return el('div', { className: 'tl-row asking' }, el('p', {}, server.toolsShared ? `Disconnect ${name}? ${used ? 'Booking stops working. ' : ''}It is your Rose account's, so Rose on your website stops using it too.` : `Disconnect ${name} from this server? ${used ? 'Booking stops working. ' : ''}Your other servers are not affected.`), el('div', { className: 'ra-row' },
