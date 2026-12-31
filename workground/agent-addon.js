@@ -119,7 +119,7 @@
       el('ul', {}, el('li', {}, 'Its MCP address stops working right away, and every agent key with it.'), el('li', {}, 'Its routes, facts and listing are removed. This cannot be undone.'),
         open ? el('li', { className: 'warn' }, `${open} ${open === 1 ? 'request is' : 'requests are'} still waiting for you and will be dropped.`) : null,
         el('li', {}, kept ? `${kept} upcoming ${kept === 1 ? 'booking stays' : 'bookings stay'} in your calendar. Customers are not told.` : 'Bookings already in your calendar stay there.'),
-        el('li', {}, 'Your connected tools stay connected to your Rose account.')),
+        el('li', {}, server.toolsShared ? 'Its tools are your Rose account\'s, so they stay connected.' : 'The tools connected to this server are disconnected. Your other servers keep theirs.')),
       el('label', { htmlFor: 'ms-confirm' }, 'Type ', el('b', {}, server.name), ' to confirm'), box, note(),
       el('div', { className: 'ra-row' }, remove, button('Cancel', () => { deleting = false; confirmName = ''; formError = ''; drawSide(); })));
   }
@@ -165,14 +165,70 @@
   const finder = el('input', { type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off' }), mineBox = el('div', { className: 'tl' }), foundBox = el('div', { className: 'tl' });
   const toolLogoOf = (slug, name) => { const img = el('img', { src: `https://logos.composio.dev/api/${encodeURIComponent(slug)}`, alt: '', loading: 'lazy' }), box = el('span', { className: 'tl-logo' }, img); img.onerror = () => box.replaceChildren(name.slice(0, 1).toUpperCase()); return box; };
   const nameFor = slug => book?.all.find(t => t[0] === slug)?.[1] || nameOf(slug);
-  const connectTool = (slug, name, from) => window.startComposioConnect({ slug, name }, from);
+  // Each MCP server has its own tool connections. A tool connects with a sign-in, or with details the owner types here
+  // (an API key, a token, a user name and password). Those go once to the server and on to the tool service; nothing keeps them.
+  let asking = null, waitingFor = '', moving = false;
+  async function connectTool(slug, name) {
+    asking = { slug, name, ways: null, mode: '', error: '', inputs: {} }; drawTools();
+    try { asking.ways = (await api('toolways', { toolkit: slug })).ways; asking.mode = asking.ways[0]?.mode ?? ''; }
+    catch (error) { asking.ways = []; asking.error = error.message; }
+    if (asking?.slug === slug) drawTools();
+  }
+  // Until the sign-in in the other tab is done, look again when the owner comes back, and every few seconds for a while.
+  let watchUntil = 0;
+  const watchSignIn = slug => { waitingFor = slug; watchUntil = Date.now() + 5 * 60_000; };
+  window.addEventListener('focus', () => { if (waitingFor) load(); });
+  setInterval(() => { if (waitingFor && Date.now() < watchUntil && !document.hidden) load(); }, 4000);
+  function askRow() {
+    const a = asking, name = a.name;
+    if (!a.ways) return el('div', { className: 'tl-row asking', 'data-tool': a.slug }, el('p', { role: 'status' }, `Checking how ${name} connects…`));
+    const cancel = button('Cancel', () => { asking = null; drawTools(); });
+    if (!a.ways.length) return el('div', { className: 'tl-row asking', 'data-tool': a.slug }, el('p', {}, a.error || `${name} needs its own developer app to connect, which Rose cannot set up yet.`), el('div', { className: 'ra-row' }, cancel));
+    const way = a.ways.find(w => w.mode === a.mode) ?? a.ways[0];
+    const pick = a.ways.length > 1 && el('div', { className: 'tl-ways', role: 'group', 'aria-label': `How to connect ${name}` }, ...a.ways.map(w => {
+      const b = button(w.oauth ? 'Sign in' : w.label, () => { a.mode = w.mode; a.error = ''; drawTools(); }); b.setAttribute('aria-pressed', String(w.mode === way.mode)); return b; }));
+    const inputs = way.fields.map(f => {
+      const key = `${way.mode}:${f.name}`;
+      a.inputs[key] ??= el('input', { type: f.secret ? 'password' : 'text', autocomplete: f.secret ? 'new-password' : 'off', spellcheck: false, required: f.required, id: `tl-f-${f.name}` });
+      return el('label', { className: 'tl-field', htmlFor: `tl-f-${f.name}` }, el('span', {}, f.label, !f.required && el('small', {}, ' optional')), a.inputs[key], f.about && el('small', {}, f.about));
+    });
+    const go = el('button', { type: 'submit', className: 'ra-button primary' }, way.oauth ? `Sign in to ${name}` : `Connect ${name}`);
+    const form = el('form', { className: 'tl-row asking tl-ask', 'data-tool': a.slug, onsubmit: async event => {
+      event.preventDefault();
+      const values = Object.fromEntries(way.fields.map(f => [f.name, a.inputs[`${way.mode}:${f.name}`].value]).filter(([, v]) => v.trim()));
+      // The sign-in page opens in a new tab. It is opened now, while the click still counts, so it is not blocked.
+      const tab = way.oauth ? window.open('', '_blank') : null;
+      go.disabled = true; a.error = '';
+      try {
+        const out = await api('connect', { toolkit: a.slug, mode: way.mode, values });
+        if (out.url) { if (tab) tab.location.href = out.url; else window.open(out.url, '_blank', 'noopener'); asking = null; watchSignIn(a.slug); drawTools(); return; }
+        tab?.close(); server = out; asking = null; saved = out.connected ? `${name} is connected to this server.` : `${name} did not finish connecting. Try again.`; drawSide(); drawHub();
+      } catch (error) { tab?.close(); a.error = error.message; go.disabled = false; drawTools(); }
+    } },
+      el('p', {}, way.oauth ? `${name} opens in a new tab to sign in. It connects to this MCP server only.` : `Connects to this MCP server only. What you type goes straight to ${name}'s connection and is not shown or kept here.`),
+      pick, ...inputs, a.error && el('p', { className: 'gp-bad', role: 'alert' }, a.error), el('div', { className: 'ra-row' }, go, cancel));
+    return form;
+  }
+  // The account's first server may still be on the tools connected to the whole Rose account, from before.
+  function sharedBox() {
+    const lost = server.apps.map(nameFor), cal = server.apps.includes('googlecalendar') && bookingOn();
+    if (!moving) return el('div', { className: 'tl-shared' }, el('p', {}, 'This server still uses the tools connected to your whole Rose account, which Rose on your website uses too. Give it its own connections to add tools here.'),
+      el('div', { className: 'ra-row' }, button('Use separate connections', () => { moving = true; drawSide(); }, true)));
+    return el('div', { className: 'tl-shared open', role: 'alertdialog', 'aria-label': 'Use separate connections' }, el('h3', {}, 'Give this server its own connections?'),
+      el('ul', {}, el('li', {}, lost.length ? `It starts with no tools. ${lost.join(', ')} ${lost.length === 1 ? 'stays' : 'stay'} connected to your Rose account, just not to this server.` : 'It starts with no tools.'),
+        cal ? el('li', { className: 'warn' }, 'Booking turns off until you connect a calendar to this server. Bookings already made stay, and can still be cancelled.') : null,
+        el('li', {}, 'Your other MCP servers already have their own.')),
+      el('div', { className: 'ra-row' }, button('Use separate connections', act(async () => { const out = await api('separate'); server = out; moving = false; return out.lost?.length ? `This server has its own connections now. Connect what it needs below.` : 'This server has its own connections now.'; }), true),
+        button('Cancel', () => { moving = false; drawSide(); })));
+  }
   const openTools = (query = '', booking = false) => { finder.value = query; forBooking = booking; go('tools'); if (!query) finder.focus(); };
   async function loadTools() { try { book = await api('tools'); } catch (error) { book = { all: [], error: error.message }; } if (at === 'tools') drawTools(); }
   function drawTools() {
     const mine = server.apps;
+    if (waitingFor && mine.includes(waitingFor)) waitingFor = '';
     mineBox.replaceChildren(...(mine.length ? mine.map(slug => {
       const name = nameFor(slug), used = slug === 'googlecalendar' && bookingOn();
-      if (ending === slug) return el('div', { className: 'tl-row asking' }, el('p', {}, `Disconnect ${name}? ${used ? 'Booking stops working. ' : ''}Rose on your website stops using it too.`), el('div', { className: 'ra-row' },
+      if (ending === slug) return el('div', { className: 'tl-row asking' }, el('p', {}, server.toolsShared ? `Disconnect ${name}? ${used ? 'Booking stops working. ' : ''}It is your Rose account's, so Rose on your website stops using it too.` : `Disconnect ${name} from this server? ${used ? 'Booking stops working. ' : ''}Your other servers are not affected.`), el('div', { className: 'ra-row' },
         button('Disconnect', act(async () => { server = await api('disconnect', { toolkit: slug }); ending = ''; window.refreshBackendConnections?.(false); drawTools(); return `${name} is disconnected.`; }), true), button('Keep it', () => { ending = ''; drawTools(); })));
       return el('div', { className: 'tl-row', 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), el('small', {}, used ? 'Used by Book a time' : 'Private, no route uses it')), button('Disconnect', () => { ending = slug; drawTools(); }));
     }) : [el('p', { className: 'tl-none' }, 'Nothing connected yet.')]));
@@ -180,12 +236,13 @@
     if (book.error) return foundBox.replaceChildren(el('p', { className: 'gp-bad', role: 'alert' }, book.error));
     const q = finder.value.trim().toLowerCase(), rank = ([, name, , about]) => { const n = name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(` ${q}`) ? 2 : n.includes(q) ? 3 : q.length > 3 && about.includes(q) ? 4 : 9; };
     const hits = book.all.filter(t => !mine.includes(t[0])).map((t, i) => ({ t, i, r: q ? rank(t) : 0 })).filter(h => h.r < 9 && (q || h.t[2])).sort((a, b) => b.t[2] - a.t[2] || a.r - b.r || a.i - b.i).slice(0, q ? 30 : 12);
-    foundBox.replaceChildren(...(hits.length ? hits.map(({ t: [slug, name, easy] }) => el('div', { className: `tl-row${easy ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), !easy && el('small', {}, 'Not available yet')),
-      easy && button('Connect', async event => { const b = event.currentTarget; await connectTool(slug, name, b); if (/oauth/i.test(b.textContent)) b.textContent = 'Finish in the new tab'; }))) : [el('p', { className: 'tl-none' }, `No tool called "${finder.value.trim()}".`)]));
+    if (server.toolsShared) return foundBox.replaceChildren(sharedBox());
+    foundBox.replaceChildren(...(hits.length ? hits.map(({ t: [slug, name, easy] }) => asking?.slug === slug ? askRow() : waitingFor === slug ? el('div', { className: 'tl-row asking', 'data-tool': slug }, el('p', { role: 'status' }, `Finish signing in to ${name} in the new tab. It shows here once it is connected.`), el('div', { className: 'ra-row' }, button('Check again', () => load()), button('Stop waiting', () => { waitingFor = ''; drawTools(); }))) : el('div', { className: `tl-row${easy ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), !easy && el('small', {}, 'Not available yet')),
+      easy && button('Connect', () => connectTool(slug, name)))) : [el('p', { className: 'tl-none' }, `No tool called "${finder.value.trim()}".`)]));
   }
   finder.addEventListener('input', () => drawTools());
   const toolsView = () => { drawTools(); return [back('Manage tools'), el('h2', { className: 'tl-h' }, 'Connected'), mineBox, note(), el('h2', { className: 'tl-h' }, 'Add a tool'),
-    forBooking && el('p', { className: 'tl-tip' }, 'Booking works with Google Calendar today.'), finder, foundBox]; };
+    forBooking && el('p', { className: 'tl-tip' }, 'Booking works with Google Calendar today.'), !server.toolsShared && finder, foundBox]; };
   const quoteView = () => {
     const max = el('input', { type: 'number', min: 0, value: server.maxAmount, id: 'q-max' });
     return [back('Ask for a quote'), el('p', { className: 'wg2-jobs-lead' }, 'You send the price. The customer has to agree before it counts.'),

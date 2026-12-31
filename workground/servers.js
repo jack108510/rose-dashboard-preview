@@ -73,7 +73,7 @@
       el('h2', {}, `Delete ${s.name}?`),
       el('ul', {}, el('li', {}, 'Its MCP address and every agent key stop working right away.'), el('li', {}, 'Its routes, facts and listing are removed. This cannot be undone.'),
         waiting ? el('li', { className: 'warn' }, `${plural(waiting, 'request')} waiting for you will be dropped.`) : null,
-        el('li', {}, 'Bookings already in your calendar stay there. Your tools stay connected.')),
+        el('li', {}, 'Bookings already in your calendar stay there. Tools connected only to this server are disconnected.')),
       el('label', { className: 'sv-field', htmlFor: 'sv-confirm' }, el('span', {}, 'Type ', el('b', {}, s.name), ' to confirm'), box),
       note,
       el('div', { className: 'sv-row' }, remove, el('button', { type: 'button', className: 'ra-button', onclick: () => { removing = null; draw(); } }, 'Cancel')));

@@ -322,3 +322,10 @@ body.wg2-only.rc-files .app:not(.page-mode) #messages{display:block}body.wg2-onl
 body.wg2-only #roseChat .bubble .rc-pick{margin-top:12px}.rc-picks{border-bottom:1px solid var(--line)}.rc-picks label{display:flex;align-items:center;gap:11px;padding:10px 2px;border-top:1px solid var(--line);font-size:14px;font-weight:600;line-height:1.35;cursor:pointer}.rc-picks input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--orange)}.rc-picks label:has(input:not(:checked)) span{color:var(--ink-2);font-weight:500}.rc-picks span{overflow-wrap:anywhere}
 .rc-add{display:flex;gap:8px;margin:12px 0 14px}.rc-add input{flex:1;min-width:0;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-size:14px}.rc-add input:focus-visible{outline:2px solid var(--orange);outline-offset:1px}
 #roseChat .ra-primary:disabled{opacity:.45;cursor:default}
+/* Connecting a tool to this server: a sign-in, or details typed in */
+.tl-ask{display:flex;flex-direction:column;gap:10px}.tl-ask>p:first-child{margin:0}
+.tl-ways{display:flex;flex-wrap:wrap;gap:6px}.tl-ways .ra-button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.tl-field{display:flex;flex-direction:column;gap:4px;font-size:12.5px;font-weight:650;color:var(--ink)}.tl-field small{font-weight:400;color:var(--ink-2)}
+.tl-field input{padding:9px 11px;border:1px solid rgba(25,19,15,.18);border-radius:9px;background:#fff;font:inherit;font-size:14px;font-weight:400}.tl-field input:focus{outline:2px solid rgba(255,87,34,.35);border-color:#ff5722}
+.tl-shared{padding:14px;border:1px solid rgba(25,19,15,.1);border-radius:12px;background:#fff}.tl-shared p{margin:0 0 10px;font-size:13.5px;line-height:1.45;color:var(--ink)}
+.tl-shared.open{border-color:#ff5722;background:#fff6f1}.tl-shared h3{margin:0 0 8px;font-size:14px}.tl-shared ul{margin:0 0 12px;padding-left:18px;font-size:13px;line-height:1.5}.tl-shared li.warn{color:#a8230b;font-weight:650}
