@@ -232,7 +232,7 @@
     const host = site.host || server.website.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
     const label = site.reading ? `Reading ${host}…` : site.error ? `Could not read ${host}: ${site.error}` : site.readAt ? `Read from ${host}` : `Read ${host}`;
     return el('button', { type: 'button', className: `ms-site${site.error ? ' bad' : ''}`, disabled: Boolean(site.reading) || busy, title: 'Read the website again',
-      onclick: () => then('readsite') }, label);
+      onclick: () => { server.site.reading = true; drawHub(); return then('readsite'); } }, label);
   }
   function hubView() {
     const list = routes(), state = server.paused ? 'paused' : server.published ? 'on' : '';
