@@ -396,7 +396,7 @@
     started = true;
     right.classList.add('ws-on');
     drawSide(); load();
-    setInterval(() => { input.placeholder = 'Tell Rose what customers\' agents may do…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; load(); } }, 700);
+    setInterval(() => { input.placeholder = 'Message Rose…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; load(); } }, 700);
     // New requests and bookings show up while the page is open.
     setInterval(() => { if (!document.hidden && !busy && !(right.contains(document.activeElement) && document.activeElement.matches('input'))) load(); }, 15_000);
   };
