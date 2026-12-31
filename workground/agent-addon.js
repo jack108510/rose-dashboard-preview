@@ -451,9 +451,9 @@
     for (const d of days) { const t = `${clock(r.hours[d].from)} to ${clock(r.hours[d].to)}`, last = groups.at(-1); if (last?.t === t && Object.keys(DAY).indexOf(d) === last.end + 1) last.end += 1; else groups.push({ t, start: Object.keys(DAY).indexOf(d), end: Object.keys(DAY).indexOf(d) }); }
     const name = i => Object.values(DAY)[i], hours = groups.map(g => `${name(g.start)}${g.end > g.start ? ` to ${name(g.end)}` : ''}, ${g.t}`);
     const row = (label, ...lines) => el('div', {}, el('dt', {}, label), el('dd', {}, lines.map(l => el('span', {}, l))));
-    return el('dl', { className: 'rc-rules' }, row('Services', ...r.services.map(v => `${v.name}, ${length(v.minutes)}`)), row('Hours', ...hours),
-      row('Notice', r.noticeHours ? `At least ${r.noticeHours % 24 ? `${r.noticeHours} ${r.noticeHours === 1 ? 'hour' : 'hours'}` : `${r.noticeHours / 24} ${r.noticeHours === 24 ? 'day' : 'days'}`}` : 'None needed'), row('How far ahead', `Up to ${r.daysAhead} ${r.daysAhead === 1 ? 'day' : 'days'}`),
-      row('Between bookings', r.gapMinutes ? length(r.gapMinutes) : 'No gap'), r.perDay ? row('Most in a day', String(r.perDay)) : null, row('Approval', r.approval === 'ask' ? 'You OK each one' : 'Straight into your calendar'));
+    return el('dl', { className: 'rc-rules' }, r.services ? row('Services', ...r.services.map(v => (v.minutes ? `${v.name}, ${length(v.minutes)}` : v.name))) : null, hours.length ? row('Hours', ...hours) : null,
+      r.noticeHours === undefined ? null : row('Notice', r.noticeHours ? `At least ${r.noticeHours % 24 ? `${r.noticeHours} ${r.noticeHours === 1 ? 'hour' : 'hours'}` : `${r.noticeHours / 24} ${r.noticeHours === 24 ? 'day' : 'days'}`}` : 'None needed'), r.daysAhead === undefined ? null : row('How far ahead', `Up to ${r.daysAhead} ${r.daysAhead === 1 ? 'day' : 'days'}`),
+      r.gapMinutes === undefined ? null : row('Between bookings', r.gapMinutes ? length(r.gapMinutes) : 'No gap'), r.perDay ? row('Most in a day', String(r.perDay)) : null, r.approval === undefined ? null : row('Approval', r.approval === 'ask' ? 'You OK each one' : 'Straight into your calendar'));
   }
   function buildButtons(said, doIt) {
     if (said.open === 'settings') return [button('Open Server settings', () => go('info'), true)];
@@ -475,7 +475,20 @@
       catch (error) { draft = rules; go('booking'); formError = error.message; drawSide(); event.target.replaceWith(el('small', { role: 'status' }, 'Almost: fill in the rest on the right.')); }
     }, true)];
   }
+  // Step one of booking: everything that could be booked. The owner unticks, adds, and approves it.
+  function pickView(list) {
+    const rows = el('div', { className: 'rc-picks' }), ok = button('These are right', () => { const names = chosen(); if (names.length) talk(`Customers can book: ${names.join(', ')}.`, { services: names }); }, true);
+    const chosen = () => [...rows.querySelectorAll('input:checked')].map(x => x.value), check = () => { ok.disabled = !chosen().length; };
+    const row = (name, on) => el('label', {}, el('input', { type: 'checkbox', value: name, checked: on, onchange: check }), el('span', {}, name));
+    rows.append(...list.map(v => row(v.name, v.on)));
+    const box = el('input', { type: 'text', maxLength: 80, placeholder: 'Add something else', 'aria-label': 'Add something customers can book' });
+    const add = () => { const name = box.value.trim(); if (!name) return box.focus(); const old = [...rows.querySelectorAll('input')].find(x => x.value.toLowerCase() === name.toLowerCase()); if (old) old.checked = true; else rows.append(row(name, true)); box.value = ''; check(); box.focus(); };
+    box.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); add(); } };
+    check();
+    return el('div', { className: 'ra-offer rc-pick' }, rows, el('div', { className: 'rc-add' }, box, button('Add', add)), el('div', { className: 'ra-row' }, ok));
+  }
   function offer(said, bubble) {
+    if (said.pick) return bubble.append(pickView(said.pick));
     const choices = said.choices ?? [], box = el('div', { className: 'ra-offer' }), row = el('div', { className: 'ra-row' });
     const finish = text => box.replaceChildren(...(typeof text === 'function' ? text() : [el('small', { role: 'status' }, text)]));
     const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
@@ -488,6 +501,7 @@
       if (said.booking) box.append(rulesView(said.booking));
       box.append(row); bubble.append(box);
     }
+    if (said.suggested) bubble.append(el('div', { className: 'ra-offer' }, rulesView(said.suggested), el('div', { className: 'ra-row' }, button('Use these', () => talk('Use these.', { accept: true }), true), button('Change something', () => { input.focus(); }))));
     if (choices.length) bubble.append(el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c)))));
   }
   let talking = false, chatReady = false;
@@ -505,15 +519,18 @@
     if (chatReady || talking) return;
     try { const { turns } = await api('chat'); if (!chatReady && !talking) { chatReady = true; drawChat(turns); } } catch { if (!talkBox.childElementCount) drawChat([]); }
   }
-  async function talk(text) {
+  async function talk(text, more = {}) {
     if (talking) return;
     talking = true; chatReady = true;
     if (talkBox.classList.contains('rc-empty') || !talkBox.childElementCount) { talkBox.classList.remove('rc-empty'); talkBox.replaceChildren(newChat()); }
-    talkBox.querySelectorAll('.ra-choices, .ra-offer:has(button)').forEach(x => x.remove()); // options from an earlier reply are out of date
+    talkBox.querySelectorAll('.ra-choices, .ra-offer:not(.rc-pick):has(button)').forEach(x => x.remove()); // options from an earlier reply are out of date
+    const picks = [...talkBox.querySelectorAll('.rc-picks input')];
+    if (picks.length && !more.services) more = { ...more, ticked: picks.filter(x => x.checked).map(x => x.value) };
+    talkBox.querySelectorAll('.rc-pick').forEach(x => x.remove());
     turn('owner', text);
     const waiting = turn('rose', ''); waiting.classList.add('rc-thinking'); waiting.replaceChildren(el('span', { role: 'status', 'aria-label': 'Rose is thinking' }, el('i'), el('i'), el('i'))); down();
-    try { const said = await api('talk', { message: text }); waiting.closest('.turn').remove(); offer(said, turn('rose', said.reply)); }
-    catch (error) { waiting.closest('.turn').remove(); turn('rose', `I could not answer just now: ${error.message}. Nothing was changed.`).append(el('div', { className: 'ra-choices' }, button('Try again', () => say(text)))); }
+    try { const said = await api('talk', { message: text, ...more }); waiting.closest('.turn').remove(); offer(said, turn('rose', said.reply)); }
+    catch (error) { waiting.closest('.turn').remove(); turn('rose', `I could not answer just now: ${error.message}. Nothing was changed.`).append(el('div', { className: 'ra-choices' }, button('Try again', () => talk(text, more)))); }
     talking = false; down();
   }
   const files = () => typeof pendingDocuments !== 'undefined' && pendingDocuments.length > 0;
