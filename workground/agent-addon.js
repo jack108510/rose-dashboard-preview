@@ -116,7 +116,7 @@
   const bind = (key, props = {}) => { const box = el('input', { value: draft[key] ?? '', ...props }); box.oninput = () => { draft[key] = box.value; }; return box; };
   const saveBooking = on => act(async () => {
     await api('savebooking', { rules: { ...draft, on } });
-    draft = null; await load(); startBooking();
+    draft = null; gathered = null; await load(); startBooking();
     return on ? 'Saved. Customers\' agents can book inside these rules now.' : 'Booking is off. Bookings already made stay in your calendar.';
   });
   function bookingView() {
@@ -313,6 +313,8 @@
   const shown = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? 'never, you answer each one' : `$${value}`);
   // Rose's offer to add a route builds it with one press. Booking rules she gathered are saved as they are;
   // anything still missing opens in the drawer on the map, with what the server said.
+  // Booking rules Rose has gathered so far. They go with each message, so nothing the owner said is lost.
+  let gathered = null;
   function buildButtons(said, doIt) {
     const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
     if (a.on() && !said.booking) return [button(`Open "${a.title}"`, () => go(a.id))];
@@ -320,9 +322,11 @@
     if (a.id !== 'booking') return [doIt('Build it', () => saveRules({ [a.id]: true }), done)];
     const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
     if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
+    // Without a calendar yet, connect it first. The rules wait in the drawer.
+    if (!server.apps.includes('googlecalendar')) return [button('Connect Google Calendar', () => { draft = rules; go('booking'); connectTool('googlecalendar'); }, true)];
     return [button('Build it', async event => {
       event.target.disabled = true;
-      try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; await load(); event.target.replaceWith(el('small', { role: 'status' }, done)); }
+      try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; gathered = null; await load(); event.target.replaceWith(el('small', { role: 'status' }, done)); }
       catch (error) { draft = rules; go('booking'); formError = error.message; drawSide(); event.target.replaceWith(el('small', { role: 'status' }, 'Almost: fill in the rest on the right.')); }
     }, true)];
   }
@@ -352,7 +356,8 @@
     // Files still go to the old builder: they become business knowledge.
     if (options.approvedPlan || (typeof pendingDocuments !== 'undefined' && pendingDocuments.length)) return builder(text, options);
     try {
-      const said = await api('talk', { message: text, history: typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10) });
+      const said = await api('talk', { message: text, history: typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10), gathered });
+      if (said.gathered !== undefined) gathered = said.gathered;
       offer(said);
       return said.reply || 'Rose did not answer that. Please send it again.';
     } catch (error) { return `I could not answer just now: ${error.message}. Nothing was changed.`; }
