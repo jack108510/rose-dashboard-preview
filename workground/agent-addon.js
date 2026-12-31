@@ -241,7 +241,19 @@
       el('ul', { className: 'ms-args' }, [...Object.entries(facts), ['reach them at', contact?.email || contact?.phone || '']].map(([k, v]) => el('li', {}, el('b', {}, words(k)), ' ', typeof v === 'string' ? v : JSON.stringify(v)))),
       el('div', { className: 'ra-row' }, quote && amount, button(quote ? 'Send price' : 'I will call', () => { if (quote && amount.value === '') return amount.focus(); return answer('approve', { terms: quote ? { amount: Number(amount.value) } : { note: 'The business will get in touch' } })(); }, true), button('Decline', answer('reject'))));
   }
-  const logoSrc = () => document.querySelector('header.top .brand img')?.src || 'logos/wildrose.png';
+  // A big logo from the website is made icon-sized once, and the small one is kept.
+  let shrinking = false;
+  async function shrinkLogo() {
+    if (shrinking) return;
+    shrinking = true;
+    try {
+      const img = new Image(); img.src = (await api('logo')).logo; await img.decode();
+      const w = img.naturalWidth || 160, h = img.naturalHeight || 160, k = Math.min(1, 160 / Math.max(w, h)), canvas = el('canvas', { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) });
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      server = await api('savelogo', { logo: canvas.toDataURL('image/png') }); drawHub();
+    } catch (error) { console.warn('The logo could not be made smaller', error); }
+  }
+  const logoSrc = () => (/^data:image\//.test(server.logo ?? '') && server.logo) || document.querySelector('header.top .brand img')?.src || 'logos/wildrose.png';
   const keysForCustomers = () => server.keys.filter(k => !k.apps).length;
   const panel = (title, ...kids) => el('section', { className: 'ms-panel' }, el('h3', {}, title), ...kids);
   function agentsView() {
@@ -346,6 +358,7 @@
   function drawAll() {
     crumbName.textContent = server?.name || '';
     drawHub();
+    if (server?.bigLogo) shrinkLogo();
     if (at === 'tools' && server) drawTools();
     // The calendar the rules were waiting for is here: carry on where they left off.
     if (resume && server?.apps.includes('googlecalendar')) { resume = false; go('booking'); }
