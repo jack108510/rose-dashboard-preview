@@ -209,13 +209,21 @@
     el('button', { type: 'button', className: 'ms-door-main', onclick: () => go(a.id) }, icon(a.id), el('span', {}, el('strong', {}, a.title), el('small', {}, subOf(a))), el('b', { 'aria-hidden': 'true' }, '›')));
   // "Add" starts the conversation with Rose; she builds the route.
   const addRoute = () => { go('chat'); input.value = 'Let customers\' agents '; input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
+  // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
+  function siteLine() {
+    const site = server.site;
+    if (!server.website || !site) return null;
+    const label = site.reading ? `Reading ${site.host}…` : site.error ? `Could not read ${site.host}: ${site.error}` : site.readAt ? `Read from ${site.host}` : `Read ${site.host}`;
+    return el('button', { type: 'button', className: `ms-site${site.error ? ' bad' : ''}`, disabled: Boolean(site.reading) || busy, title: 'Read the website again',
+      onclick: () => then('readsite') }, label);
+  }
   function hubView() {
     const list = routes(), state = server.paused ? 'paused' : server.published ? 'on' : '';
     return [
       el('div', { className: 'ms-title' }, el('span', { className: 'ms-mark' }, el('img', { src: logoSrc(), alt: '' })), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
       // What Rose knows the business from. The server reads the website; the host comes from it, as text.
-      server.site?.readAt && !server.site.error ? el('p', { className: 'ms-site' }, `Read from ${server.site.host}`) : null,
+      siteLine(),
       el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
       list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : null,
       el('button', { type: 'button', className: 'ms-add', onclick: addRoute }, '+ Add something agents can do'),

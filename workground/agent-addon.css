@@ -160,7 +160,7 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-door>.ra-button{padding:5px 12px;font-size:12px}
 .ms-tag{flex:none;font-style:normal;font-size:11px;font-weight:700;color:#ffb59c}
 .ms-hub.paused .ms-door.on .wg2-icon,.ms-hub.paused .ms-switch[aria-checked=true]{background:rgba(255,255,255,.3)}.ms-hub.paused .ms-door.on small{color:rgba(255,255,255,.5)}
-.ms-site{margin:8px 0 0;color:rgba(255,255,255,.55);font-size:11.5px}.ms-site:before{content:'↻ ';color:var(--orange)}
+.ms-site{display:block;margin:8px 0 0;padding:0;border:0;background:none;font:inherit;font-size:11.5px;color:rgba(255,255,255,.55);text-align:left;cursor:pointer}.ms-site:before{content:'↻ ';color:var(--orange)}.ms-site:hover{color:#fff}.ms-site.bad{color:#ff9c80}.ms-site:disabled{cursor:progress}
 .ms-hub .ms-hint{margin:12px 0 0;color:rgba(255,255,255,.55);font-size:12px;line-height:1.4}
 .ms-hub .gp-bad{margin:12px 0 0;color:#ff9c80}
 
