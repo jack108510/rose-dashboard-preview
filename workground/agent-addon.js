@@ -189,7 +189,7 @@
       const b = button(w.oauth ? 'Sign in' : w.label, () => { a.mode = w.mode; a.error = ''; drawTools(); }); b.setAttribute('aria-pressed', String(w.mode === way.mode)); return b; }));
     const inputs = way.fields.map(f => {
       const key = `${way.mode}:${f.name}`;
-      a.inputs[key] ??= el('input', { type: f.secret ? 'password' : 'text', autocomplete: f.secret ? 'new-password' : 'off', spellcheck: false, required: f.required, id: `tl-f-${f.name}` });
+      a.inputs[key] ??= el('input', { type: f.secret ? 'password' : 'text', autocomplete: f.secret ? 'new-password' : 'off', spellcheck: false, required: f.required, value: f.value ?? '', id: `tl-f-${f.name}` });
       return el('label', { className: 'tl-field', htmlFor: `tl-f-${f.name}` }, el('span', {}, f.label, !f.required && el('small', {}, ' optional')), a.inputs[key], f.about && el('small', {}, f.about));
     });
     const go = el('button', { type: 'submit', className: 'ra-button primary' }, way.oauth ? `Sign in to ${name}` : `Connect ${name}`);
@@ -198,6 +198,7 @@
       const values = Object.fromEntries(way.fields.map(f => [f.name, a.inputs[`${way.mode}:${f.name}`].value]).filter(([, v]) => v.trim()));
       // The sign-in page opens in a new tab. It is opened now, while the click still counts, so it is not blocked.
       const tab = way.oauth ? window.open('', '_blank') : null;
+      if (tab) tab.opener = null; // the other site gets no hold on this page
       go.disabled = true; a.error = '';
       try {
         const out = await api('connect', { toolkit: a.slug, mode: way.mode, values });
