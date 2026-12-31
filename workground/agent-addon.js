@@ -197,8 +197,10 @@
   board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem, barEnd));
 
   const waitingRequests = () => server.requests.filter(r => r.state === 'waiting_on_business');
+  // A price typed but not sent yet survives the page refreshing itself.
+  const prices = new Map();
   function requestCard(r) {
-    const amount = el('input', { type: 'number', placeholder: 'Price ($)', 'aria-label': 'Price in dollars' }), { contact, contact_consent, ...facts } = r.details;
+    const amount = el('input', { type: 'number', placeholder: 'Price ($)', 'aria-label': 'Price in dollars', value: prices.get(r.id) ?? '', oninput: event => prices.set(r.id, event.target.value) }), { contact, contact_consent, ...facts } = r.details;
     const answer = (action, extra = {}) => async () => { if (busy) return; busy = true; try { await api('act', { id: r.id, action, version: r.version, ...extra }); trouble = ''; } catch (error) { trouble = error.message; } busy = false; await load(); };
     const quote = r.type === 'quote_request';
     return el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, `${quote ? 'Quote' : 'Call back'}${r.test ? ' · test' : ''}`), el('p', { className: 'ms-ask-title' }, contact?.name ?? ''),
@@ -341,7 +343,7 @@
     drawSide(); load();
     setInterval(() => { input.placeholder = 'Tell Rose what customers\' agents may do…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; load(); } }, 700);
     // New requests and bookings show up while the page is open.
-    setInterval(() => { if (!document.hidden && !busy && !hub.contains(document.activeElement)) load(); }, 15_000);
+    setInterval(() => { if (!document.hidden && !busy && !(right.contains(document.activeElement) && document.activeElement.matches('input'))) load(); }, 15_000);
   };
   new MutationObserver(begin).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   begin();
