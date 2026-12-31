@@ -148,3 +148,5 @@ body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-j
 .wg2-agent{margin-top:12px;padding:12px 14px;border:1.5px solid #2f7d4f;border-radius:8px;background:#f5fbf7}
 .wg2-agent b{display:block;color:#1e5e39}.wg2-agent p{margin:4px 0 8px;font-size:13px;color:#3d4a42}
 .wg2-agent code{display:block;padding:8px 10px;border-radius:6px;background:#19130f;color:#fff;font-size:11.5px;word-break:break-all}
+/* Left side rows: job bar, chat, message box. The job list takes all of it. */
+@media(min-width:901px){body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}.llm>.wg2-jobbar{grid-row:1;border-bottom:1px solid rgba(25,19,15,.1);padding:10px 14px}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}}
