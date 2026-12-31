@@ -37,22 +37,22 @@
 
   let servers = null, trouble = '', adding = false;
   function card(s) {
-    const state = s.paused ? 'Paused' : s.allowed ? 'On' : 'No calls allowed yet';
+    const on = Object.values(s.customers ?? {}).filter(Boolean).length, state = s.paused ? 'Paused' : s.published ? 'Open to customers\' agents' : 'Not published yet';
     return el('button', { type: 'button', className: 'sv-card', onclick: () => open(s.id) },
       el('div', { className: 'sv-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('h2', {}, s.name)),
-      el('p', { className: `sv-status${!s.paused && s.allowed ? ' on' : ''}` }, el('i'), state),
+      el('p', { className: `sv-status${!s.paused && s.published ? ' on' : ''}` }, el('i'), state),
       el('dl', {},
-        el('div', {}, el('dt', {}, 'Apps'), el('dd', {}, String(s.apps))),
-        el('div', {}, el('dt', {}, 'Allowed calls'), el('dd', {}, String(s.allowed))),
+        el('div', {}, el('dt', {}, 'Customers can'), el('dd', {}, `${on} of 4`)),
+        el('div', {}, el('dt', {}, 'Bookings'), el('dd', {}, String(s.booked ?? 0))),
         el('div', {}, el('dt', {}, 'Agents'), el('dd', {}, String(s.keys)))),
       el('p', { className: 'sv-meta' }, s.lastCall ? `Last used ${ago(s.lastCall)}` : 'Not used yet',
         s.waiting ? ` · ${plural(s.waiting, 'request')} waiting` : ''),
-      s.approvals ? el('p', { className: 'sv-wait' }, `${plural(s.approvals, 'call')} waiting for your approval`) : null,
+      s.asking ? el('p', { className: 'sv-wait' }, `${plural(s.asking, 'booking')} waiting for your OK`) : null,
       el('span', { className: 'sv-open' }, 'Open →'));
   }
   function addCard() {
     if (!adding) return el('button', { type: 'button', className: 'sv-card sv-new', onclick: () => { adding = true; draw(); root.querySelector('input')?.focus(); } }, el('span', {}, '+'), 'New MCP server');
-    const name = el('input', { placeholder: 'e.g. Staff tools', 'aria-label': 'Name of the new MCP server', maxLength: 80 });
+    const name = el('input', { placeholder: 'Business name', 'aria-label': 'Name of the new MCP server', maxLength: 80 });
     const note = el('p', { className: 'sv-bad', role: 'alert' });
     const make = async event => {
       event.preventDefault();
@@ -63,7 +63,7 @@
     const submit = el('button', { type: 'submit', className: 'ra-button ra-primary' }, 'Create');
     return el('form', { className: 'sv-card sv-form', onsubmit: make },
       el('h2', {}, 'New MCP server'),
-      el('p', {}, 'It starts with nothing allowed. You pick its apps and calls next.'),
+      el('p', {}, 'It starts with everything off. You pick what customers\' agents can do next.'),
       name, note,
       el('div', { className: 'sv-row' }, submit, el('button', { type: 'button', className: 'ra-button', onclick: () => { adding = false; draw(); } }, 'Cancel')));
   }
@@ -71,7 +71,7 @@
     root.replaceChildren(el('div', { className: 'sv-inner' },
       el('header', { className: 'sv-head' },
         el('div', {}, el('p', { className: 'sv-kicker' }, 'Rose Workground 2.0'), el('h1', {}, 'Your MCP servers'),
-          el('p', {}, 'Each one has its own address, its own agent keys and its own allowed calls.'))),
+          el('p', {}, 'Where your customers\' agents reach your business. Each one has its own address and its own rules.'))),
       trouble && el('p', { className: 'sv-bad', role: 'alert' }, trouble),
       !servers && !trouble && el('p', {}, 'Loading…'),
       servers && el('div', { className: 'sv-grid' }, ...servers.map(card), addCard())));
