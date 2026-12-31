@@ -159,7 +159,7 @@ body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-j
 .wg2-job-row{display:flex;align-items:center;gap:11px;padding:10px 13px;border:0;border-top:1px solid rgba(25,19,15,.07);background:none;font:inherit;text-align:left;cursor:pointer}
 .wg2-job-row:first-child{border-top:0}.wg2-job-row:hover,.wg2-job-row:focus-visible{background:#fff;outline:none}
 .wg2-job-row .wg2-icon{width:28px;height:28px;border-radius:8px;background:#efe8e2;box-shadow:none}.wg2-job-row .wg2-icon svg{width:16px;height:16px;stroke:#8a7d73}
-.wg2-job-row>span{flex:1;display:flex;flex-direction:column;min-width:0}.wg2-job-row strong{font-size:13.5px;font-weight:600;color:#3d332c}.wg2-job-row small{font-size:11.5px;color:#8a7d73}
+.wg2-job-row>span:not(.wg2-icon){flex:1;display:flex;flex-direction:column;min-width:0}.wg2-job-row strong{font-size:13.5px;font-weight:600;color:#3d332c}.wg2-job-row small{font-size:11.5px;color:#8a7d73}
 .wg2-job-row em{flex:none;font-style:normal;font-size:12px;font-weight:650;color:#c8430f;margin-left:8px}
 .wg2-jobs-hint{display:flex;flex-direction:column;gap:3px;margin-bottom:20px;padding:15px 16px;border-radius:14px;background:#fff1ea;color:#7a3a1d;font-size:13px}.wg2-jobs-hint strong{color:#19130f;font-size:14.5px}
 .wg2-job-own{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px dashed rgba(25,19,15,.2);border-radius:14px;background:none;font:inherit;text-align:left;cursor:pointer}
