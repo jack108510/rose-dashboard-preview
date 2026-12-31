@@ -607,7 +607,8 @@
   }
   function pickJob(picked) {
     openChat(picked);
-    say(`Help me set up agents to ${picked.title.toLowerCase()}.`);
+    // The title speaks to the owner; the message is the owner speaking.
+    say(`Help me set up agents to ${picked.title.toLowerCase().replace(/\byour\b/g, 'my').replace(/\byou\b/g, 'me')}.`);
   }
   async function loadJobs() {
     try { jobs = (await api('jobs')).jobs; } catch { jobs = []; }
