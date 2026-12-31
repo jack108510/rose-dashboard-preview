@@ -67,31 +67,89 @@
   const icon = id => { const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
     svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', ICONS[id]); svg.append(path); return el('span', { className: 'wg2-icon' }, svg); };
   const ACTIONS = [
-    { id: 'answers', title: 'Get answers', line: 'From the facts you saved', on: () => server.published, status: () => (server.published ? `On · ${server.facts} ${server.facts === 1 ? 'fact' : 'facts'}` : 'Publish to turn on') },
-    { id: 'booking', title: 'Book a time', line: 'In your Google Calendar', on: bookingOn, status: () => (bookingOn() ? 'On' : server.apps.includes('googlecalendar') ? 'Set up' : 'Connect Google Calendar') },
-    { id: 'quote', title: 'Ask for a quote', line: 'You send the price', on: () => server.quote, status: () => (server.quote ? 'On' : 'Off') },
-    { id: 'callback', title: 'Ask for a call back', line: 'You get in touch', on: () => server.callback, status: () => (server.callback ? 'On' : 'Off') },
+    { id: 'answers', title: 'Get answers', line: 'From info you approve', on: () => server.published },
+    { id: 'booking', title: 'Book a time', line: 'In your calendar', on: bookingOn },
+    { id: 'quote', title: 'Ask for a quote', line: 'You send the price', on: () => server.quote },
+    { id: 'callback', title: 'Ask for a call back', line: 'You get in touch', on: () => server.callback },
   ];
 
   // ---- the left side is only Rose's chat. A route's details open in a drawer over the map. ----
   const side = el('section', { className: 'wg2-jobs' }), drawer = el('div', { className: 'ms-drawer', role: 'dialog', 'aria-label': 'Route details', hidden: true }, side);
   right.append(drawer);
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && at !== 'chat') go('chat'); });
+  let resume = false; // rules are waiting for a calendar
   let at = 'chat', draft = null, formError = '', saved = '', calendars = null, preview = null;
-  const go = to => { at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
+  const go = to => { at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); if (to === 'answers') loadInfo(); if (to === 'tools') { ending = ''; loadTools(); } drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
   const back = label => el('div', { className: 'wg2-head' }, el('h1', {}, label), el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'Close', onclick: () => go('chat') }, '×'));
   function drawSide() {
     drawer.hidden = at === 'chat';
     if (at === 'chat') return;
     if (!server) return side.replaceChildren(el('p', { className: 'wg2-jobs-lead', role: 'status' }, loaded ? trouble : 'Loading…'));
-    side.replaceChildren(...{ booking: bookingView, answers: answersView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
+    side.replaceChildren(...{ booking: bookingView, answers: answersView, tools: toolsView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
   }
   const note = () => [formError && el('p', { className: 'gp-bad', role: 'alert' }, formError), saved && el('p', { className: 'wg2-saved', role: 'status' }, saved)];
   const act = work => async () => { if (busy) return; formError = ''; saved = ''; busy = true; try { saved = await work() || ''; } catch (error) { formError = error.message; } busy = false; drawSide(); if (server) drawHub(); };
-  const publishButton = () => button(server.published ? 'Publish the latest facts' : 'Publish', act(async () => { await api('publish'); await load(); return 'Published. Customers\' agents can see it now.'; }), true);
-  const answersView = () => [back('Get answers'),
-    el('p', { className: 'wg2-jobs-lead' }, server.published ? `On. Answers come only from your ${server.facts} published facts.` : 'Publishing opens your server to customers\' agents. Answers come only from the facts you saved in Rose.'),
-    el('div', { className: 'ra-row' }, publishButton()), note()];
+  // ---- what agents may say: everything known about the business, to check and approve ----
+  const SECTIONS = [['About'], ['Hours'], ['Address'], ['Phone'], ['Email'], ['Service area'], ['Services', 1], ['Prices', 1], ['How to book'], ['Good to know', 1], ['Never promise', 1]];
+  let info = null;
+  async function loadInfo() {
+    info = null;
+    try { const got = await api('facts'); info = { ...got, rows: got.rows.map(r => ({ ...r })) }; } catch (error) { info = { rows: [], host: '', error: '', failed: error.message }; }
+    if (at === 'answers') { formError = info.failed || ''; drawSide(); }
+  }
+  const approve = act(async () => {
+    server = await api('approve', { rows: info.rows.filter(r => r.text.trim()).map(({ label, text, source }) => ({ label, text, source })) });
+    await loadInfo();
+    return 'Approved. Customers\' agents can say this now.';
+  });
+  function factRow(row) {
+    const box = el('textarea', { rows: 1, value: row.text, 'aria-label': row.label, placeholder: 'Not found. Add it here' });
+    const fit = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight}px`; };
+    box.oninput = () => { row.text = box.value; if (row.source !== 'owner') row.source = 'owner'; fit(); };
+    box.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); box.blur(); } };
+    requestAnimationFrame(fit);
+    return el('div', { className: `rv-row${row.text ? '' : ' none'}` }, box, row.isNew && el('em', {}, 'New'),
+      el('button', { type: 'button', 'aria-label': `Remove: ${row.text || row.label}`, title: 'Remove', onclick: () => { info.rows.splice(info.rows.indexOf(row), 1); drawSide(); } }, '×'));
+  }
+  const answersView = () => {
+    const title = back(server.published ? 'What agents can say' : 'Check your info');
+    if (!info) return [title, el('p', { className: 'wg2-jobs-lead', role: 'status' }, server.website && !server.site?.readAt ? 'Reading your website…' : 'Getting your info…')];
+    if (info.failed) return [title, note(), el('div', { className: 'ra-row' }, button('Try again', () => { formError = ''; loadInfo(); drawSide(); }, true))];
+    // One empty line for each thing customers always ask, so a gap is easy to see and fill.
+    for (const [label] of SECTIONS) if (['Hours', 'Address', 'Phone', 'Service area'].includes(label) && !info.rows.some(r => r.label === label)) info.rows.push({ label, text: '', source: 'owner' });
+    const add = label => { const row = { label, text: '', source: 'owner' }; info.rows.push(row); drawSide(); [...side.querySelectorAll(`[data-label="${label}"] textarea`)].at(-1)?.focus(); };
+    return [title, el('p', { className: 'wg2-jobs-lead' }, `${info.host ? `Found on ${info.host}${info.rows.some(r => r.source === 'Rose') ? ' and in Rose' : ''}. ` : info.error ? 'Your website could not be read. ' : ''}Fix or remove anything that is wrong. Agents only say what you approve.`),
+      el('div', { className: 'rv' }, SECTIONS.map(([label, many]) => { const rows = info.rows.filter(r => r.label === label); return (rows.length || (many && label !== 'Never promise')) && el('section', { 'data-label': label }, el('h2', {}, label, label === 'Never promise' && el('small', {}, 'private')),
+        el('div', {}, rows.map(factRow), many && el('button', { type: 'button', className: 'wg2-add', onclick: () => add(label) }, '+ Add'))); })),
+      el('div', { className: 'wg2-actions' }, note(), el('div', { className: 'ra-row' }, button(server.published ? 'Approve changes' : 'Approve and publish', approve, true)))];
+  };
+
+  // ---- tools: what is connected, and a search over everything that could be ----
+  let book = null, ending = '', forBooking = false;
+  const finder = el('input', { type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off' }), mineBox = el('div', { className: 'tl' }), foundBox = el('div', { className: 'tl' });
+  const toolLogoOf = (slug, name) => { const img = el('img', { src: `https://logos.composio.dev/api/${encodeURIComponent(slug)}`, alt: '', loading: 'lazy' }), box = el('span', { className: 'tl-logo' }, img); img.onerror = () => box.replaceChildren(name.slice(0, 1).toUpperCase()); return box; };
+  const nameFor = slug => book?.all.find(t => t[0] === slug)?.[1] || nameOf(slug);
+  const connectTool = (slug, name, from) => window.startComposioConnect({ slug, name }, from);
+  const openTools = (query = '', booking = false) => { finder.value = query; forBooking = booking; go('tools'); if (!query) finder.focus(); };
+  async function loadTools() { try { book = await api('tools'); } catch (error) { book = { all: [], error: error.message }; } if (at === 'tools') drawTools(); }
+  function drawTools() {
+    const mine = server.apps;
+    mineBox.replaceChildren(...(mine.length ? mine.map(slug => {
+      const name = nameFor(slug), used = slug === 'googlecalendar' && bookingOn();
+      if (ending === slug) return el('div', { className: 'tl-row asking' }, el('p', {}, `Disconnect ${name}? ${used ? 'Booking stops working. ' : ''}Rose on your website stops using it too.`), el('div', { className: 'ra-row' },
+        button('Disconnect', act(async () => { server = await api('disconnect', { toolkit: slug }); ending = ''; window.refreshBackendConnections?.(false); drawTools(); return `${name} is disconnected.`; }), true), button('Keep it', () => { ending = ''; drawTools(); })));
+      return el('div', { className: 'tl-row', 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), el('small', {}, used ? 'Used by Book a time' : 'Private, no route uses it')), button('Disconnect', () => { ending = slug; drawTools(); }));
+    }) : [el('p', { className: 'tl-none' }, 'Nothing connected yet.')]));
+    if (!book) return foundBox.replaceChildren(el('p', { className: 'tl-none', role: 'status' }, 'Loading tools…'));
+    if (book.error) return foundBox.replaceChildren(el('p', { className: 'gp-bad', role: 'alert' }, book.error));
+    const q = finder.value.trim().toLowerCase(), rank = ([, name, , about]) => { const n = name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(` ${q}`) ? 2 : n.includes(q) ? 3 : q.length > 3 && about.includes(q) ? 4 : 9; };
+    const hits = book.all.filter(t => !mine.includes(t[0])).map((t, i) => ({ t, i, r: q ? rank(t) : 0 })).filter(h => h.r < 9 && (q || h.t[2])).sort((a, b) => b.t[2] - a.t[2] || a.r - b.r || a.i - b.i).slice(0, q ? 30 : 12);
+    foundBox.replaceChildren(...(hits.length ? hits.map(({ t: [slug, name, easy] }) => el('div', { className: `tl-row${easy ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), !easy && el('small', {}, 'Not available yet')),
+      easy && button('Connect', async event => { const b = event.currentTarget; await connectTool(slug, name, b); if (/oauth/i.test(b.textContent)) b.textContent = 'Finish in the new tab'; }))) : [el('p', { className: 'tl-none' }, `No tool called "${finder.value.trim()}".`)]));
+  }
+  finder.addEventListener('input', () => drawTools());
+  const toolsView = () => { drawTools(); return [back('Manage tools'), el('h2', { className: 'tl-h' }, 'Connected'), mineBox, note(), el('h2', { className: 'tl-h' }, 'Add a tool'),
+    forBooking && el('p', { className: 'tl-tip' }, 'Booking works with Google Calendar today.'), finder, foundBox]; };
   const quoteView = () => {
     const max = el('input', { type: 'number', min: 0, value: server.maxAmount, id: 'q-max' });
     return [back('Ask for a quote'), el('p', { className: 'wg2-jobs-lead' }, 'You send the price. The customer has to agree before it counts.'),
@@ -121,7 +179,7 @@
   });
   function bookingView() {
     const lead = el('p', { className: 'wg2-jobs-lead' }, 'Agents only see open times, never your events. They can only cancel bookings they made.');
-    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Connect Google Calendar', () => connectTool('googlecalendar'), true)), note()];
+    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Connect a calendar', () => openTools('calendar', true), true)), note()];
     startBooking();
     const list = Array.isArray(calendars) ? calendars : [];
     const pick = el('select', {}, el('option', { value: '' }, calendars === 'loading' ? 'Loading your calendars…' : 'Pick a calendar'), [...list, ...(draft.calendarId && !list.some(c => c.id === draft.calendarId) ? [{ id: draft.calendarId, name: draft.calendarName || 'Saved calendar' }] : [])].map(c => el('option', { value: c.id }, c.name)));
@@ -168,20 +226,9 @@
   const visitors = el('section', { className: 'ms-agents', 'aria-label': 'Customers\' agents' }), below = el('div', { className: 'ms-below' });
   const sheet = el('div', { className: 'gp-sheet' }, wires, el('div', { className: 'ms-grid' }, visitors, hub, cards), below), board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
   right.prepend(board);
-  const toolName = el('input', { placeholder: 'Tool name', 'aria-label': 'Name of the tool to connect' }), problem = el('p', { className: 'gp-bad', role: 'alert' });
-  async function connectTool(name) {
-    const meta = name && window.toolMeta(name);
-    if (!meta) return toolName.focus();
-    if (meta.slug === 'twilio') { problem.textContent = 'Twilio cannot be added to the MCP server yet.'; return; }
-    problem.textContent = '';
-    return window.startComposioConnect(meta, connect);
-  }
-  const connect = button('Connect', () => connectTool(toolName.value.trim()), true);
-  toolName.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); connect.click(); } });
-  const connectForm = el('div', { className: 'ms-connect', hidden: true }, toolName, connect);
-  const opener = button('Connect a tool', () => { opener.hidden = true; connectForm.hidden = false; toolName.focus(); });
+  const manage = button('Manage tools', () => openTools());
   const barEnd = el('div', { className: 'ms-bar-end' });
-  board.before(el('div', { className: 'ms-bar' }, opener, connectForm, problem, barEnd));
+  board.before(el('div', { className: 'ms-bar' }, manage, barEnd));
 
   const waitingRequests = () => server.requests.filter(r => r.state === 'waiting_on_business');
   // A price typed but not sent yet survives the page refreshing itself.
@@ -210,20 +257,22 @@
   // What could be added next: only things that really work, with this business's own services from its website.
   // Pressing one starts the conversation with Rose; she builds the route.
   function possible() {
+    // No tool is named until the owner has connected one.
+    const where = server.apps.includes('googlecalendar') ? `In ${nameOf('googlecalendar')}` : 'Needs a calendar';
     const out = [], add = (id, title, line, text) => out.push({ id, title, line, text }), same = t => t.toLowerCase().trim();
     const booked = bookingOn() ? server.booking.rules.services.map(s => same(s.name)) : [], found = (server.site?.services ?? []).filter(n => !booked.includes(same(n))).slice(0, 4);
-    for (const name of found) add('booking', `Book: ${name}`, 'In your Google Calendar', `Let customers' agents book ${name}`);
-    if (!bookingOn() && !found.length) add('booking', 'Book a time', 'In your Google Calendar', 'Let customers\' agents book appointments');
+    for (const name of found) add('booking', `Book: ${name}`, where, `Let customers' agents book ${name}`);
+    if (!bookingOn() && !found.length) add('booking', 'Book a time', where, 'Let customers\' agents book appointments');
     if (!server.quote) add('quote', 'Ask for a quote', 'You send the price', 'Let customers\' agents ask for a quote');
     if (!server.quote || !limit()) add('quote', 'Get a listed price right away', 'Up to a limit you set', 'Send my listed prices by themselves, up to a limit');
     if (!server.callback) add('callback', 'Ask for a call back', 'You get in touch', 'Let customers\' agents ask me to call back');
-    if (!server.published) add('answers', 'Get answers', 'From the facts you saved', 'Let customers\' agents ask questions about my business');
+    if (!server.published) add('answers', 'Get answers', 'From info you approve', '');
     return out;
   }
   function maybeView() {
     const list = possible();
     return list.length ? [el('section', { className: 'ms-maybe', 'aria-label': 'Possible routes' }, el('h3', {}, 'Possible routes'),
-      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
+      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return go('answers'); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
   }
   // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
   function siteLine() {
@@ -271,10 +320,11 @@
   const toolLogo = toolkit => { const logo = el('span', { className: 'gp-icon' }); logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); return logo; }; // the old page's own helper, which escapes
   function landings() {
     const on = new Set(routes().map(a => a.id)), out = [], waiting = waitingRequests().length + server.booking.bookings.filter(b => b.state === 'waiting').length;
-    if (on.has('answers')) out.push(el('section', { className: 'ms-app', 'data-for': 'answers' }, el('header', {}, icon('answers'), el('div', {}, el('h3', {}, 'Your facts'), el('span', {}, `Answers come only from these ${server.facts}`)))));
+    if (on.has('answers')) out.push(el('section', { className: 'ms-app', 'data-for': 'answers' }, el('header', {}, icon('answers'), el('div', {}, el('h3', {}, 'Your approved info'), el('span', {}, `${server.facts} things agents can say`)))));
     if (on.has('booking')) {
-      const live = !server.paused;
-      out.push(el('section', { className: `ms-app${live ? ' live' : ''}`, 'data-for': 'booking', 'data-app': 'googlecalendar', 'aria-label': nameOf('googlecalendar') },
+      const there = server.apps.includes('googlecalendar'), live = !server.paused && there;
+      if (!there) out.push(el('section', { className: 'ms-app', 'data-for': 'booking' }, el('header', {}, icon('booking'), el('div', {}, el('h3', {}, 'No calendar connected'), el('span', {}, 'Booking is stopped until you connect it')), button('Connect', () => openTools('calendar', true)))));
+      else       out.push(el('section', { className: `ms-app${live ? ' live' : ''}`, 'data-for': 'booking', 'data-app': 'googlecalendar', 'aria-label': nameOf('googlecalendar') },
         el('header', {}, toolLogo('googlecalendar'), el('div', {}, el('h3', {}, nameOf('googlecalendar')), el('span', {}, server.booking.rules.calendarName || 'Your calendar'))),
         el('div', { className: 'ms-two' },
           el('div', {}, el('h4', {}, 'Agents can'), lines(['See open times', 'Hold a time', server.booking.rules.approval === 'ask' ? 'Book, which waits for your OK' : 'Book inside your rules', 'Cancel their own booking'], 'yes')),
@@ -296,6 +346,9 @@
   function drawAll() {
     crumbName.textContent = server?.name || '';
     drawHub();
+    if (at === 'tools' && server) drawTools();
+    // The calendar the rules were waiting for is here: carry on where they left off.
+    if (resume && server?.apps.includes('googlecalendar')) { resume = false; go('booking'); }
     // A form someone is filling in is never redrawn under them.
     if (!drawn || (at === 'booking' && !(side.contains(document.activeElement) && document.activeElement.matches('input,select')))) drawSide();
     drawn = Boolean(server);
@@ -345,12 +398,12 @@
   function buildButtons(said, doIt) {
     const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
     if (a.on() && !said.booking) return [button(`Open "${a.title}"`, () => go(a.id))];
-    if (a.id === 'answers') return [doIt('Publish', async () => { await api('publish'); await load(); }, 'Published. It is on the map.')];
+    if (a.id === 'answers') return [button('Review your info', () => go('answers'), true)];
     if (a.id !== 'booking') return [doIt('Build it', () => saveRules({ [a.id]: true }), done)];
     const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
     if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
     // Without a calendar yet, connect it first. The rules wait in the drawer.
-    if (!server.apps.includes('googlecalendar')) return [button('Connect Google Calendar', () => { draft = rules; go('booking'); connectTool('googlecalendar'); }, true)];
+    if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', () => { draft = rules; resume = true; openTools('calendar', true); }, true)];
     return [button('Build it', async event => {
       event.target.disabled = true;
       try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; gathered = null; await load(); event.target.replaceWith(el('small', { role: 'status' }, done)); }
@@ -369,8 +422,8 @@
       const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
       const row = el('div', { className: 'ra-row' });
       if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
-      else if (said.step === 'publish') row.append(doIt('Publish', async () => { await api('publish'); await load(); }, 'Published.'));
-      else if (said.connect) row.append(button('Connect Google Calendar', () => connectTool(said.connect), true));
+      else if (said.step === 'publish') row.append(button('Review your info', () => go('answers'), true));
+      else if (said.connect) row.append(button('Connect a calendar', () => openTools('calendar', true), true));
       else if (said.open) row.append(...buildButtons(said, doIt));
       if (row.childElementCount) { box.append(...(said.change ? [el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`)))] : []), row); bubble.append(box); }
       if (choices.length) bubble.append(el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c)))));
