@@ -130,23 +130,50 @@ body.wg2-only .ms-grid{grid-template-columns:240px minmax(0,680px)}
 .ms-q-list{margin:-4px 0 12px;padding-left:18px;color:#5d5148;font-size:12.5px;columns:2;column-gap:24px}
 
 /* Jobs on the left: pick one, then Rose's chat opens about it */
-.wg2-jobs{display:none;padding:28px 24px 24px;overflow:auto}
+.wg2-jobs{display:none;padding:26px 22px 24px;overflow:auto}
 body.wg2-picking .wg2-jobs{display:block}
 body.wg2-picking #messages,body.wg2-picking #commandForm,body.wg2-picking .wg2-jobbar{display:none!important}
-.wg2-jobs h1{margin:0 0 8px;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.08;color:#19130f}
-.wg2-jobs-lead{margin:0 0 18px;color:#6d6259;font-size:14px;line-height:1.45}
-.wg2-job-grid{display:grid;gap:10px;margin-bottom:14px}
-.wg2-job{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;padding:13px 15px;border:1px solid rgba(25,19,15,.14);border-radius:10px;background:#fff;text-align:left;font:inherit;cursor:pointer;transition:border-color .15s,box-shadow .15s}
-.wg2-job:hover,.wg2-job:focus-visible{border-color:#ff5722;box-shadow:0 0 0 3px rgba(255,87,34,.12);outline:none}
-.wg2-job strong{font-size:15px;color:#19130f}.wg2-job span{font-size:13px;color:#5d5148;line-height:1.35}
-.wg2-job small{margin-top:4px;font-size:11.5px;font-weight:650;color:#c8430f}
-.wg2-job.done{border-left:4px solid #2f7d4f}.wg2-job.done small{color:#2f7d4f}
-.wg2-job.later{background:#fbf8f5}.wg2-job.later small{color:#8a7d73}
-.wg2-jobbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 20px 8px;font-weight:650;color:#19130f}
-.wg2-jobbar:empty{display:none}.wg2-jobbar .ra-button{padding:6px 11px;font-size:12.5px}
-.wg2-jobbar-make{margin-left:auto}.wg2-jobbar-make .wg2-agent{margin:0;padding:0;border:0;background:none}
+.wg2-eyebrow{margin:0 0 10px;color:#e4501a;font-size:11px;font-weight:750;letter-spacing:.16em;text-transform:uppercase}
+.wg2-jobs h1{margin:0 0 10px;font-family:Georgia,'Times New Roman',serif;font-size:31px;font-weight:500;line-height:1.06;letter-spacing:-.01em;color:#19130f}
+.wg2-jobs-lead{margin:0 0 20px;color:#6d6259;font-size:14px;line-height:1.5}
+.wg2-icon{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,#fa7135,#ee511b);box-shadow:0 6px 14px -6px rgba(238,81,27,.7)}
+.wg2-icon svg{width:20px;height:20px;fill:none;stroke:#fff;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wg2-job-grid{display:grid;gap:10px;margin-bottom:22px}
+.wg2-job{position:relative;display:flex;align-items:flex-start;gap:13px;width:100%;padding:15px 34px 14px 15px;border:1px solid rgba(25,19,15,.1);border-radius:14px;background:#fff;text-align:left;font:inherit;cursor:pointer;box-shadow:0 1px 2px rgba(25,19,15,.05);transition:transform .16s,border-color .16s,box-shadow .16s}
+.wg2-job:hover,.wg2-job:focus-visible{transform:translateY(-1px);border-color:rgba(255,87,34,.55);box-shadow:0 10px 24px -14px rgba(238,81,27,.55);outline:none}
+.wg2-job-body{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.wg2-job strong{font-size:15px;font-weight:680;color:#19130f}.wg2-job-body>span:not(.wg2-job-foot){font-size:13px;color:#5d5148;line-height:1.4}
+.wg2-job-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px}
+.wg2-job-foot em{font-style:normal;font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+.wg2-job-foot em.go{background:#fff1ea;color:#c8430f}.wg2-job-foot em.set{background:#e9f5ee;color:#25683f}
+.wg2-job-arrow{position:absolute;right:14px;top:50%;transform:translateY(-50%);color:#c9bdb3;font-size:22px;transition:color .16s,right .16s}
+.wg2-job:hover .wg2-job-arrow{color:#ff5722;right:11px}
+.wg2-job.done .wg2-icon{background:linear-gradient(140deg,#3d9a63,#24713f);box-shadow:0 6px 14px -6px rgba(36,113,63,.6)}
+.wg2-logos{display:inline-flex;align-items:center}.wg2-logos img,.wg2-logos b{width:20px;height:20px;margin-right:-5px;padding:2px;border:1.5px solid #fff;border-radius:50%;background:#fff;box-shadow:0 0 0 1px rgba(25,19,15,.1);object-fit:contain}
+.wg2-logos b{display:grid;place-items:center;font-size:10px;color:#6d6259}
+.wg2-section{margin:0 0 8px;color:#8a7d73;font-size:11px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.wg2-job-rows{display:grid;margin-bottom:18px;border:1px solid rgba(25,19,15,.08);border-radius:14px;background:rgba(255,255,255,.55);overflow:hidden}
+.wg2-job-row{display:flex;align-items:center;gap:11px;padding:10px 13px;border:0;border-top:1px solid rgba(25,19,15,.07);background:none;font:inherit;text-align:left;cursor:pointer}
+.wg2-job-row:first-child{border-top:0}.wg2-job-row:hover,.wg2-job-row:focus-visible{background:#fff;outline:none}
+.wg2-job-row .wg2-icon{width:28px;height:28px;border-radius:8px;background:#efe8e2;box-shadow:none}.wg2-job-row .wg2-icon svg{width:16px;height:16px;stroke:#8a7d73}
+.wg2-job-row strong{flex:1;font-size:13.5px;font-weight:600;color:#3d332c}
+.wg2-job-row em{font-style:normal;font-size:12px;font-weight:650;color:#c8430f;margin-left:8px}
+.wg2-jobs-hint{display:flex;flex-direction:column;gap:3px;margin-bottom:20px;padding:15px 16px;border-radius:14px;background:#fff1ea;color:#7a3a1d;font-size:13px}.wg2-jobs-hint strong{color:#19130f;font-size:14.5px}
+.wg2-job-own{display:flex;align-items:center;gap:12px;width:100%;padding:12px 14px;border:1.5px dashed rgba(25,19,15,.2);border-radius:14px;background:none;font:inherit;text-align:left;cursor:pointer}
+.wg2-job-own:hover,.wg2-job-own:focus-visible{border-color:#ff5722;background:rgba(255,255,255,.6);outline:none}
+.wg2-job-own .wg2-icon{width:32px;height:32px;background:#19130f;box-shadow:none}.wg2-job-own .wg2-icon svg{width:17px;height:17px}
+.wg2-job-own span{display:flex;flex-direction:column}.wg2-job-own strong{font-size:14px;color:#19130f}.wg2-job-own span span{font-size:12.5px;color:#6d6259}
+.wg2-back-chat{margin-top:12px;border:0;background:none;padding:0;font:inherit;font-size:13px;font-weight:650;color:#c8430f;cursor:pointer}
+.wg2-jobbar{display:flex;align-items:center;flex-wrap:wrap;gap:11px;margin:14px 16px 4px;padding:10px 12px;border:1px solid rgba(25,19,15,.09);border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(25,19,15,.05)}
+.wg2-jobbar:empty{display:none}
+.wg2-jobbar-back{display:grid;place-items:center;width:30px;height:30px;border:1px solid rgba(25,19,15,.14);border-radius:50%;background:#fff;font-size:18px;line-height:1;color:#19130f;cursor:pointer}
+.wg2-jobbar-back:hover{border-color:#ff5722;color:#ff5722}
+.wg2-jobbar .wg2-icon{width:32px;height:32px;border-radius:9px}.wg2-jobbar .wg2-icon svg{width:17px;height:17px}
+.wg2-jobbar-title{display:flex;flex-direction:column;line-height:1.2}.wg2-jobbar-title small{font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:#e4501a}.wg2-jobbar-title strong{font-size:14.5px;color:#19130f}
+.wg2-jobbar-make{margin-left:auto}.wg2-jobbar-make .wg2-agent{margin:0;padding:0;border:0;background:none}.wg2-jobbar .ra-button{padding:6px 11px;font-size:12.5px}
+.wg2-agent{margin:0;padding:0;border:0;background:none}
 .wg2-agent{margin-top:12px;padding:12px 14px;border:1.5px solid #2f7d4f;border-radius:8px;background:#f5fbf7}
 .wg2-agent b{display:block;color:#1e5e39}.wg2-agent p{margin:4px 0 8px;font-size:13px;color:#3d4a42}
 .wg2-agent code{display:block;padding:8px 10px;border-radius:6px;background:#19130f;color:#fff;font-size:11.5px;word-break:break-all}
 /* Left side rows: job bar, chat, message box. The job list takes all of it. */
-@media(min-width:901px){body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}.llm>.wg2-jobbar{grid-row:1;border-bottom:1px solid rgba(25,19,15,.1);padding:10px 14px}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}}
+@media(min-width:901px){body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}.llm>.wg2-jobbar{grid-row:1}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}}

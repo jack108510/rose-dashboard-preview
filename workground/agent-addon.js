@@ -584,24 +584,43 @@
     box.append(make);
     return box;
   }
+  // Line icons, one per job, drawn in the page's own stroke style.
+  const ICONS = {
+    emails: 'M4 6h16v12H4z M4 7l8 6 8-6', calendar: 'M4 6h16v14H4z M4 10h16 M9 3v5 M15 3v5', customers: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6 M16 5.5a3 3 0 0 1 0 5.5 M18 14.5c1.8.8 3 2.6 3 5.5',
+    money: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6 M9 16h3', catchup: 'M4 5h16v11H9l-5 4z M8 9h8 M8 12h5', files: 'M3 7h7l2 2h9v10H3z',
+    posts: 'M4 10v4l12 5V5L4 10z M16 9a3 3 0 0 1 0 6 M7 14l1 5h3l-1-4', other: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z' };
+  const icon = id => { const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true'); path.setAttribute('d', ICONS[id] || ICONS.other); svg.append(path); return el('span', { className: 'wg2-icon' }, svg); };
+  const logos = list => el('span', { className: 'wg2-logos' }, list.slice(0, 4).map(k => { const src = window.logoFor?.(nameOf(k), '')?.[0];
+    return src ? el('img', { src, alt: nameOf(k), title: nameOf(k), referrerPolicy: 'no-referrer' }) : el('b', { title: nameOf(k) }, nameOf(k).slice(0, 1)); }));
   function showJobs() {
     job = null;
     document.body.classList.add('wg2-picking');
-    const ready = j => (j.calls ? 2 : j.ready.length ? 1 : 0);
-    const sorted = [...jobs].sort((a, b) => ready(b) - ready(a));
+    const ready = jobs.filter(j => j.calls || j.ready.length).sort((a, b) => (b.calls ? 1 : 0) - (a.calls ? 1 : 0)), later = jobs.filter(j => !j.calls && !j.ready.length);
     const talked = thread && thread.querySelector('.turn');
+    const card = j => el('button', { type: 'button', className: `wg2-job${j.calls ? ' done' : ''}`, onclick: () => pickJob(j) },
+      icon(j.id),
+      el('span', { className: 'wg2-job-body' }, el('strong', {}, j.title), el('span', {}, j.line),
+        el('span', { className: 'wg2-job-foot' }, logos(j.calls ? j.ready : j.ready),
+          el('em', { className: j.calls ? 'set' : 'go' }, j.calls ? (j.agents ? `Set up · ${j.agents} agent${j.agents === 1 ? '' : 's'}` : 'Set up · make its agent') : 'Set up'))),
+      el('span', { className: 'wg2-job-arrow', 'aria-hidden': 'true' }, '›'));
+    const row = j => el('button', { type: 'button', className: 'wg2-job-row', onclick: () => pickJob(j) }, icon(j.id), el('strong', {}, j.title), logos(j.apps), el('em', {}, 'Connect'));
     jobsPanel.replaceChildren(
+      el('p', { className: 'wg2-eyebrow' }, 'Jobs for your agents'),
       el('h1', {}, `What should agents do for ${server?.name || 'your business'}?`),
-      el('p', { className: 'wg2-jobs-lead' }, 'Pick a job. Rose sets up exactly what agents need for it, then makes an agent that can only do that job.'),
-      el('div', { className: 'wg2-job-grid' }, sorted.map(j => el('button', { type: 'button', className: `wg2-job${j.calls ? ' done' : ''}${j.ready.length ? '' : ' later'}`, onclick: () => pickJob(j) },
-        el('strong', {}, j.title), el('span', {}, j.line),
-        el('small', {}, j.calls ? `Set up · ${j.agents ? `${j.agents} agent${j.agents === 1 ? '' : 's'}` : 'no agent yet'}` : j.ready.length ? `Uses ${j.ready.map(nameOf).join(', ')}` : `Connect ${j.apps.slice(0, 2).map(nameOf).join(' or ')} first`)))),
-      el('div', { className: 'ra-row' }, button('Something else', () => openChat(null)), talked ? button('Back to the chat', () => openChat(null)) : ''));
+      el('p', { className: 'wg2-jobs-lead' }, 'Pick a job. Rose sets up exactly what it needs, then makes an agent that can only do that job.'),
+      ready.length ? el('div', { className: 'wg2-job-grid' }, ready.map(card))
+        : el('div', { className: 'wg2-jobs-hint' }, el('strong', {}, 'Connect your first tool'), el('span', {}, 'Jobs light up here when a tool they use is connected on the right.')),
+      later.length ? el('p', { className: 'wg2-section' }, ready.length ? 'More jobs, once you connect a tool' : 'Jobs you can set up') : '',
+      later.length ? el('div', { className: 'wg2-job-rows' }, later.map(row)) : '',
+      el('button', { type: 'button', className: 'wg2-job-own', onclick: () => openChat(null) }, icon('other'), el('span', {}, el('strong', {}, 'Something else'), el('span', {}, 'Tell Rose in your own words'))),
+      talked ? el('button', { type: 'button', className: 'wg2-back-chat', onclick: () => openChat(job) }, 'Back to the chat ›') : '');
   }
   function openChat(picked) {
     job = picked;
     document.body.classList.remove('wg2-picking');
-    jobBar.replaceChildren(button('‹ All jobs', showJobs), el('span', {}, picked ? picked.title : 'Talk to Rose'),
+    jobBar.replaceChildren(el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'All jobs', title: 'All jobs', onclick: showJobs }, '‹'),
+      icon(picked?.id || 'other'), el('span', { className: 'wg2-jobbar-title' }, el('small', {}, picked ? 'Job' : 'Rose'), el('strong', {}, picked ? picked.title : 'Something else')),
       picked?.calls ? el('span', { className: 'wg2-jobbar-make' }, agentMaker(picked)) : '');
     input.focus();
   }
