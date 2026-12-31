@@ -24,10 +24,9 @@
   document.body.classList.add('wg2-only');
   nav.querySelector('[data-section="Workflows"]')?.setAttribute('hidden', '');
   const ASK = 'What should customers\' agents be able to do?';
-  const heading = () => { const h = document.querySelector('#emptyState h1'); if (h && h.textContent !== ASK) h.textContent = ASK;
-    document.querySelectorAll('#messages .role').forEach(label => { if (label.textContent === 'Builder') label.textContent = 'Rose'; }); };
-  new MutationObserver(heading).observe(thread, { childList: true, subtree: true, characterData: true });
-  heading();
+  // This server's own chat. The old Workground's chat stays in the page, hidden: it is shared by the whole account.
+  const talkBox = el('div', { className: 'thread', id: 'roseChat', role: 'log', 'aria-label': 'Chat with Rose about this MCP server' });
+  thread.after(talkBox);
   for (const name of ['isDirectThemeRequest', 'glassPickerRequest', 'isVoicePickerRequest']) if (typeof window[name] === 'function') window[name] = () => false;
   if (typeof window.handleToolManagementQuestion === 'function') window.handleToolManagementQuestion = async () => null;
   const crumbName = el('span', { className: 'wg2-crumb-name' });
@@ -211,7 +210,7 @@
   const bind = (key, props = {}) => { const box = el('input', { value: draft[key] ?? '', ...props }); box.oninput = () => { draft[key] = box.value; }; return box; };
   const saveBooking = on => act(async () => {
     await api('savebooking', { rules: { ...draft, on } });
-    draft = null; gathered = null; await load(); startBooking();
+    draft = null; await load(); startBooking();
     return on ? (server.published ? 'Saved. Customers\' agents can book inside these rules now.' : 'Saved. Last step: check your info, so agents can reach you.') : 'Booking is off. Bookings already made stay in your calendar.';
   });
   function bookingView() {
@@ -438,14 +437,28 @@
 
   // ---- Rose's chat: she answers and proposes; a button does it ----
   const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
-  document.getElementById('emptyState')?.append(el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?'))));
   const LABEL = { quote: 'Quote requests', callback: 'Call back requests', paused: 'Pause everything', maxAmount: 'Send listed prices by themselves up to' };
   const shown = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? 'never, you answer each one' : `$${value}`);
   // Rose's offer to add a route builds it with one press. Booking rules she gathered are saved as they are;
   // anything still missing opens in the drawer on the map, with what the server said.
-  // Booking rules Rose has gathered so far. They go with each message, so nothing the owner said is lost.
-  let gathered = null;
+  // What the owner has said so far is kept with this server's chat on the server, so nothing is asked twice.
+  const DAY = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+  const clock = t => { const [h, m] = t.split(':').map(Number); return `${h % 12 || 12}${m ? `:${String(m).padStart(2, '0')}` : ''} ${h < 12 ? 'am' : 'pm'}`; };
+  const length = m => (m % 60 ? (m > 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m} min`) : `${m / 60} ${m === 60 ? 'hour' : 'hours'}`);
+  // Exactly what Build it will save, from the rules themselves and not from Rose's words.
+  function rulesView(r) {
+    const days = Object.keys(DAY).filter(d => r.hours?.[d]), groups = [];
+    for (const d of days) { const t = `${clock(r.hours[d].from)} to ${clock(r.hours[d].to)}`, last = groups.at(-1); if (last?.t === t && Object.keys(DAY).indexOf(d) === last.end + 1) last.end += 1; else groups.push({ t, start: Object.keys(DAY).indexOf(d), end: Object.keys(DAY).indexOf(d) }); }
+    const name = i => Object.values(DAY)[i], hours = groups.map(g => `${name(g.start)}${g.end > g.start ? ` to ${name(g.end)}` : ''}, ${g.t}`);
+    const row = (label, ...lines) => el('div', {}, el('dt', {}, label), el('dd', {}, lines.map(l => el('span', {}, l))));
+    return el('dl', { className: 'rc-rules' }, row('Services', ...r.services.map(v => `${v.name}, ${length(v.minutes)}`)), row('Hours', ...hours),
+      row('Notice', r.noticeHours ? `At least ${r.noticeHours % 24 ? `${r.noticeHours} ${r.noticeHours === 1 ? 'hour' : 'hours'}` : `${r.noticeHours / 24} ${r.noticeHours === 24 ? 'day' : 'days'}`}` : 'None needed'), row('How far ahead', `Up to ${r.daysAhead} ${r.daysAhead === 1 ? 'day' : 'days'}`),
+      row('Between bookings', r.gapMinutes ? length(r.gapMinutes) : 'No gap'), r.perDay ? row('Most in a day', String(r.perDay)) : null, row('Approval', r.approval === 'ask' ? 'You OK each one' : 'Straight into your calendar'));
+  }
   function buildButtons(said, doIt) {
+    if (said.open === 'settings') return [button('Open Server settings', () => go('info'), true)];
+    if (said.open === 'tools') return [button('Open Manage tools', () => openTools(), true)];
+    if (said.open === 'agent') return [button('Connect a customer\'s agent', connectAgent, true)];
     const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
     // Agents cannot reach anything until the owner has approved their info, so that is offered as the last step.
     const built = () => [el('small', { role: 'status' }, done), !server.published && el('p', { className: 'ra-last' }, 'Last step: check your info, so agents can reach you.'), !server.published && button('Review your info', () => go('answers'), true)].filter(Boolean);
@@ -458,49 +471,73 @@
     if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', () => { draft = rules; resume = true; openTools('calendar', true); }, true)];
     return [button('Build it', async event => {
       event.target.disabled = true;
-      try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; gathered = null; await load(); event.target.replaceWith(el('div', {}, built())); }
+      try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; await load(); event.target.replaceWith(el('div', {}, built())); }
       catch (error) { draft = rules; go('booking'); formError = error.message; drawSide(); event.target.replaceWith(el('small', { role: 'status' }, 'Almost: fill in the rest on the right.')); }
     }, true)];
   }
-  function offer(said) {
-    document.querySelectorAll('.ra-choices').forEach(x => x.remove()); // options from an earlier reply are out of date
-    const choices = said.choices ?? [];
-    if (!said.change && !said.open && !said.step && !said.connect && !choices.length) return;
-    const wait = setInterval(() => {
-      const bubble = [...document.querySelectorAll('#messages .turn.assistant .bubble')].at(-1);
-      if (!bubble || bubble.classList.contains('thinking') || bubble.classList.contains('typing') || !bubble.textContent.trim()) return;
-      clearInterval(wait);
-      const box = el('div', { className: 'builder-approval ra-offer' }), finish = text => box.replaceChildren(...(typeof text === 'function' ? text() : [el('small', { role: 'status' }, text)]));
-      const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
-      const row = el('div', { className: 'ra-row' });
-      if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
-      else if (said.step === 'publish') row.append(button('Review your info', () => go('answers'), true));
-      else if (said.connect) row.append(button('Connect a calendar', () => openTools('calendar', true), true));
-      else if (said.open) row.append(...buildButtons(said, doIt));
-      if (row.childElementCount) { box.append(...(said.change ? [el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`)))] : []), row); bubble.append(box); }
-      if (choices.length) bubble.append(el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c)))));
-      bubble.lastElementChild?.scrollIntoView({ block: 'nearest' });
-    }, 120);
-    setTimeout(() => clearInterval(wait), 30_000);
+  function offer(said, bubble) {
+    const choices = said.choices ?? [], box = el('div', { className: 'ra-offer' }), row = el('div', { className: 'ra-row' });
+    const finish = text => box.replaceChildren(...(typeof text === 'function' ? text() : [el('small', { role: 'status' }, text)]));
+    const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
+    if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
+    else if (said.step === 'publish') row.append(button('Review your info', () => go('answers'), true));
+    else if (said.connect) row.append(button('Connect a calendar', () => openTools('calendar', true), true));
+    else if (said.open) row.append(...buildButtons(said, doIt));
+    if (row.childElementCount) {
+      if (said.change) box.append(el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`))));
+      if (said.booking) box.append(rulesView(said.booking));
+      box.append(row); bubble.append(box);
+    }
+    if (choices.length) bubble.append(el('div', { className: 'ra-choices' }, choices.map(c => button(c, () => say(c)))));
   }
+  let talking = false, chatReady = false;
+  const down = () => { talkBox.scrollTop = talkBox.scrollHeight; };
+  const turn = (role, text) => { const bubble = el('div', { className: 'bubble' }, el('span', { className: 'bubble-text' }, text)); talkBox.append(el('div', { className: `turn ${role === 'owner' ? 'user' : 'assistant'}` }, el('span', { className: 'role' }, role === 'owner' ? 'You' : 'Rose'), bubble)); return bubble; };
+  const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
+  function drawChat(turns) {
+    talkBox.replaceChildren(); talkBox.classList.toggle('rc-empty', !turns.length);
+    if (!turns.length) return talkBox.append(el('div', { className: 'empty' }, el('h1', {}, ASK), el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?')))));
+    talkBox.append(newChat());
+    turns.forEach((t, i) => { const bubble = turn(t.role, t.text); if (t.role === 'rose' && i === turns.length - 1 && t.offer && server) offer(t.offer, bubble); });
+    down();
+  }
+  async function loadChat() {
+    if (chatReady || talking) return;
+    try { const { turns } = await api('chat'); if (!chatReady && !talking) { chatReady = true; drawChat(turns); } } catch { if (!talkBox.childElementCount) drawChat([]); }
+  }
+  async function talk(text) {
+    if (talking) return;
+    talking = true; chatReady = true;
+    if (talkBox.classList.contains('rc-empty') || !talkBox.childElementCount) { talkBox.classList.remove('rc-empty'); talkBox.replaceChildren(newChat()); }
+    talkBox.querySelectorAll('.ra-choices, .ra-offer:has(button)').forEach(x => x.remove()); // options from an earlier reply are out of date
+    turn('owner', text);
+    const waiting = turn('rose', ''); waiting.classList.add('rc-thinking'); waiting.replaceChildren(el('span', { role: 'status', 'aria-label': 'Rose is thinking' }, el('i'), el('i'), el('i'))); down();
+    try { const said = await api('talk', { message: text }); waiting.closest('.turn').remove(); offer(said, turn('rose', said.reply)); }
+    catch (error) { waiting.closest('.turn').remove(); turn('rose', `I could not answer just now: ${error.message}. Nothing was changed.`).append(el('div', { className: 'ra-choices' }, button('Try again', () => say(text)))); }
+    talking = false; down();
+  }
+  const files = () => typeof pendingDocuments !== 'undefined' && pendingDocuments.length > 0;
+  // Messages go to this server's chat. Only attached files still go through the old page, which turns them into business knowledge.
+  window.addEventListener('submit', event => {
+    if (event.target.id !== 'commandForm' || !building()) return;
+    const text = input.value.trim();
+    if (files()) { thread.querySelectorAll(':scope > *').forEach(x => { x.hidden = true; }); document.body.classList.add('rc-files'); return; }
+    event.preventDefault(); event.stopImmediatePropagation();
+    if (!text || talking) return;
+    document.body.classList.remove('rc-files');
+    input.value = ''; input.style.height = 'auto';
+    talk(text);
+  }, true);
   const builder = window.runRoseLlm;
-  if (typeof builder === 'function') window.runRoseLlm = async (text, options = {}) => {
-    // Files still go to the old builder: they become business knowledge.
-    if (options.approvedPlan || (typeof pendingDocuments !== 'undefined' && pendingDocuments.length)) return builder(text, options);
-    try {
-      const said = await api('talk', { message: text, history: typeof chatHistory === 'undefined' ? [] : chatHistory.slice(0, -1).slice(-10), gathered });
-      if (said.gathered !== undefined) gathered = said.gathered;
-      offer(said);
-      return said.reply || 'Rose did not answer that. Please send it again.';
-    } catch (error) { return `I could not answer just now: ${error.message}. Nothing was changed.`; }
-  };
+  // Nothing else in the old page may start its own builder here.
+  if (typeof builder === 'function') window.runRoseLlm = async (text, options = {}) => (options.approvedPlan || files() ? builder(text, options) : '');
 
   // ---- start once the old page has accepted the sign-in ----
   const begin = () => {
     if (started || !document.body.classList.contains('account-validated') || !building()) return;
     started = true;
     right.classList.add('ws-on');
-    drawSide(); load();
+    drawSide(); load().then(loadChat);
     setInterval(() => { input.placeholder = 'Message Rose…'; const now = connectedConnections.join(); if (now !== linked) { linked = now; load(); } }, 700);
     // New requests and bookings show up while the page is open.
     setInterval(() => { if (!document.hidden && !busy && !(right.contains(document.activeElement) && document.activeElement.matches('input'))) load(); }, 15_000);

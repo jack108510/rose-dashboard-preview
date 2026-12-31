@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <title>Rose Workground 2.0</title>
 <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f6f0e8;color:#19130f;font:16px system-ui,sans-serif}</style>
-<link rel="stylesheet" href="servers.css?v=54">
+<link rel="stylesheet" href="servers.css?v=55">
 </head>
 <body>
 <p id="status" role="status">Opening Workground 2.0…</p>
@@ -23,7 +23,7 @@
   const chosen = new URLSearchParams(location.search).get('server') || '';
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(chosen)) {
     const script = document.createElement('script');
-    script.src = 'servers.js?v=54';
+    script.src = 'servers.js?v=55';
     document.body.append(script);
     return;
   }
@@ -33,7 +33,7 @@
     const page = await res.text();
     const end = page.lastIndexOf('</body>');
     if (end < 0) throw new Error('unexpected page');
-    const addon = `<link rel="stylesheet" href="agent-addon.css?v=54"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com";window.ROSE_SERVER_ID=${JSON.stringify(chosen)}<\/script><script src="agent-addon.js?v=54"><\/script>`;
+    const addon = `<link rel="stylesheet" href="agent-addon.css?v=55"><script>window.ROSE_AGENT_SERVICE="https://wg2.wildeautomations.com";window.ROSE_SERVER_ID=${JSON.stringify(chosen)}<\/script><script src="agent-addon.js?v=55"><\/script>`;
     document.open();
     document.write((page.slice(0, end) + addon + page.slice(end)).replace('<title>Rose Workground</title>', '<title>Rose Workground 2.0</title>'));
     document.close();

@@ -30,7 +30,7 @@ body.wg2-only .app:not(.page-mode) .composer{border-radius:18px}
 body.wg2-only .app:not(.page-mode) .composer textarea{min-height:60px!important;padding:14px 16px 6px!important;font-size:14px}
 body.wg2-only #toast{left:calc(50vw + clamp(160px,13.5vw,195px))}
 body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) auto}
-.llm>.wg2-jobbar{grid-row:1}.llm>#messages{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}
+.llm>.wg2-jobbar{grid-row:1}.llm>#messages,.llm>#roseChat{grid-row:2}.llm>#commandForm{grid-row:3}.llm>.wg2-jobs{grid-row:1/-1;min-height:0}
 }
 
 /* ---- left: what customers' agents can do ---- */
@@ -93,7 +93,7 @@ body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) au
 .wg2-jobbar .wg2-icon{width:32px;height:32px;border-radius:50%;background:var(--ink)}.wg2-jobbar .wg2-icon svg{width:16px;height:16px;stroke:#fff}
 .wg2-jobbar-title{display:flex;flex-direction:column;line-height:1.2}.wg2-jobbar-title small{font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--orange-d)}.wg2-jobbar-title strong{font-size:14px;color:var(--ink)}
 .ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
-#messages .bubble .ra-offer{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
+#roseChat .bubble .ra-offer{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
 
 /* ---- right: graph paper ---- */
 aside.right{position:relative}
@@ -237,13 +237,13 @@ aside.right.ws-on{background:#fdfdf9}
 /* ---- the chat: plain paper, her words as text, yours in one quiet bubble ---- */
 body.wg2-only .app:not(.page-mode) .llm{background:#fff;border-right:1px solid var(--line)}
 body.wg2-only .app:not(.page-mode) .thread{gap:18px;scrollbar-width:thin}
-body.wg2-only #messages .role{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-body.wg2-only #messages .turn{position:relative;gap:0}
-body.wg2-only #messages .bubble{font-size:14.5px;line-height:1.5}
-body.wg2-only #messages .assistant .bubble{width:100%;box-sizing:border-box;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink)}
-body.wg2-only #messages .user .bubble{max-width:88%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:#f3ece6;color:var(--ink);box-shadow:none}
-body.wg2-only #messages .bubble .ra-offer{margin:0;padding:0;border:0}
-body.wg2-only #messages .ra-offer small{display:block;margin-top:8px;color:#25683f;font-size:12.5px;font-weight:650}
+body.wg2-only #roseChat .role{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.wg2-only #roseChat .turn{position:relative;gap:0}
+body.wg2-only #roseChat .bubble{font-size:14.5px;line-height:1.5}
+body.wg2-only #roseChat .assistant .bubble{width:100%;box-sizing:border-box;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink)}
+body.wg2-only #roseChat .user .bubble{max-width:88%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:#f3ece6;color:var(--ink);box-shadow:none}
+body.wg2-only #roseChat .bubble .ra-offer{margin:0;padding:0;border:0}
+body.wg2-only #roseChat .ra-offer small{display:block;margin-top:8px;color:#25683f;font-size:12.5px;font-weight:650}
 .ra-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:6px 12px;font-size:12.5px;font-weight:600;line-height:1.35;text-align:left;white-space:normal;border-radius:14px}
 .ra-ideas{margin-top:12px}.ra-ideas p{margin:0 0 16px;color:var(--ink-2);font-size:14.5px;line-height:1.5}
 body.wg2-only .app:not(.page-mode) .empty h1{font-size:25px;line-height:1.15;letter-spacing:-.02em}
@@ -308,3 +308,13 @@ body.wg2-only .app:not(.page-mode) .composer .attached-docs{grid-area:1/1/2/-1}
 /* built, but agents cannot reach it yet */
 .ms-last{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;margin-top:12px;padding:11px 14px;border:0;border-radius:12px;background:var(--orange);color:#fff;font:inherit;font-size:13.5px;font-weight:650;text-align:left;cursor:pointer}.ms-last:hover{background:var(--orange-d)}.ms-last:focus-visible{outline:2px solid #fff;outline-offset:2px}.ms-last b{font-size:18px;font-weight:400;line-height:1}
 .ra-last{margin:8px 0 10px}
+
+/* each server's own chat; the old page's thread only shows on its other pages, or while it reads attached files */
+body.wg2-only .app:not(.page-mode) #messages{display:none}body.wg2-only .app.page-mode #roseChat{display:none}
+body.wg2-only.rc-files .app:not(.page-mode) #messages{display:block}body.wg2-only.rc-files #roseChat{display:none}
+#roseChat{display:flex;flex-direction:column;justify-content:flex-start;min-height:0;overflow-y:auto}
+#roseChat .bubble-text{white-space:pre-wrap;overflow-wrap:anywhere}
+.rc-new{align-self:flex-end;flex:none;padding:4px 2px;border:0;background:none;color:var(--ink-2);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}.rc-new:hover{color:var(--ink);text-decoration:underline}
+.rc-rules{margin:12px 0 14px;font-size:13.5px;line-height:1.45}.rc-rules>div{display:grid;grid-template-columns:112px 1fr;gap:10px;padding:7px 0;border-top:1px solid var(--line)}.rc-rules dt{color:var(--ink-2)}.rc-rules dd{margin:0;font-weight:600}.rc-rules dd span{display:block}
+.rc-thinking span{display:inline-flex;gap:5px;padding:7px 0}.rc-thinking i{width:7px;height:7px;border-radius:50%;background:var(--orange);animation:rc-dot 1s infinite ease-in-out}.rc-thinking i:nth-child(2){animation-delay:.15s}.rc-thinking i:nth-child(3){animation-delay:.3s}
+@keyframes rc-dot{0%,60%,100%{opacity:.25}30%{opacity:1}}@media(prefers-reduced-motion:reduce){.rc-thinking i{animation:none;opacity:.6}}
