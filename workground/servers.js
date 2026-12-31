@@ -36,10 +36,13 @@
   root.hidden = false;
 
   let servers = null, trouble = '', adding = false;
+  // The business's own logo, read from its website by the server. Only a data: image is shown, never a third-party address.
+  const logo = s => el('img', { src: /^data:image\//.test(s.logo ?? '') ? s.logo : 'logos/wildrose.png', alt: '' });
+  const host = s => { try { return new URL(s.website).hostname.replace(/^www\./, ''); } catch { return ''; } };
   function card(s) {
     const on = Object.values(s.customers ?? {}).filter(Boolean).length, state = s.paused ? 'Paused' : s.published ? 'Open to customers\' agents' : 'Not published yet';
     return el('button', { type: 'button', className: 'sv-card', onclick: () => open(s.id) },
-      el('div', { className: 'sv-title' }, el('img', { src: 'logos/wildrose.png', alt: '' }), el('h2', {}, s.name)),
+      el('div', { className: 'sv-title' }, el('span', { className: 'sv-logo' }, logo(s)), el('div', {}, el('h2', {}, s.name), host(s) && el('small', {}, host(s)))),
       el('p', { className: `sv-status${!s.paused && s.published ? ' on' : ''}` }, el('i'), state),
       el('dl', {},
         el('div', {}, el('dt', {}, 'Customers can'), el('dd', {}, `${on} of 4`)),
@@ -52,19 +55,22 @@
   }
   function addCard() {
     if (!adding) return el('button', { type: 'button', className: 'sv-card sv-new', onclick: () => { adding = true; draw(); root.querySelector('input')?.focus(); } }, el('span', {}, '+'), 'New MCP server');
-    const name = el('input', { placeholder: 'Business name', 'aria-label': 'Name of the new MCP server', maxLength: 80 });
+    const name = el('input', { id: 'sv-name', placeholder: 'Your business', maxLength: 80, autocomplete: 'organization' });
+    const site = el('input', { id: 'sv-site', placeholder: 'yourbusiness.com', maxLength: 300, inputMode: 'url', autocomplete: 'url' });
     const note = el('p', { className: 'sv-bad', role: 'alert' });
     const make = async event => {
       event.preventDefault();
       if (!name.value.trim()) { note.textContent = 'Give it a name.'; return; }
       submit.disabled = true;
-      try { open((await api('create', { name: name.value })).id); } catch (error) { note.textContent = error.message; submit.disabled = false; }
+      try { open((await api('create', { name: name.value, website: site.value.trim() })).id); } catch (error) { note.textContent = error.message; submit.disabled = false; }
     };
     const submit = el('button', { type: 'submit', className: 'ra-button ra-primary' }, 'Create');
     return el('form', { className: 'sv-card sv-form', onsubmit: make },
       el('h2', {}, 'New MCP server'),
-      el('p', {}, 'It starts with everything off. You pick what customers\' agents can do next.'),
-      name, note,
+      el('label', { className: 'sv-field', htmlFor: 'sv-name' }, el('span', {}, 'Business name'), name),
+      el('label', { className: 'sv-field', htmlFor: 'sv-site' }, el('span', {}, 'Website ', el('em', {}, 'optional')), site,
+        el('small', {}, 'Rose reads it to suggest routes and put your logo on the server.')),
+      note,
       el('div', { className: 'sv-row' }, submit, el('button', { type: 'button', className: 'ra-button', onclick: () => { adding = false; draw(); } }, 'Cancel')));
   }
   function draw() {
