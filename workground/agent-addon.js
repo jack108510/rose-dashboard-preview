@@ -240,7 +240,7 @@
       server.keys.length ? panel('Keys', el('ul', { className: 'ms-list' }, server.keys.map(k => el('li', {}, el('span', {}, k.name, el('small', {}, `${k.apps ? 'Your own agent, from before. It can use tool calls you allowed.' : 'Customer\'s agent'} · added ${window.timeAgo(k.createdAt)}`)), button('Remove', () => then('revoke', { key: k.id })))))) : null,
     ].filter(Boolean);
   }
-  // Where each route lands. Google Calendar says what agents can and never do there; tools no route uses stay private.
+  // Where each route lands. Google Calendar says what agents can and never do there. Tools no route uses are not drawn.
   const lines = (list, kind) => el('ul', { className: 'wg2-can' }, list.map(t => el('li', { className: kind }, t)));
   const toolLogo = toolkit => { const logo = el('span', { className: 'gp-icon' }); logo.innerHTML = window.workflowLogoHtml(toolkit, nameOf(toolkit)); return logo; }; // the old page's own helper, which escapes
   function landings() {
@@ -255,8 +255,6 @@
           el('div', {}, el('h4', {}, 'They never'), lines(['See your events', 'Change your events'], 'no')))));
     }
     if (on.has('quote') || on.has('callback')) out.push(el('section', { className: 'ms-app', 'data-for': 'quote callback' }, el('header', {}, icon('callback'), el('div', {}, el('h3', {}, 'You'), el('span', {}, waiting ? `${waiting} waiting for you` : 'Requests wait for you, below')))));
-    const spare = server.apps.filter(k => !(k === 'googlecalendar' && on.has('booking')));
-    if (spare.length) out.push(el('div', { className: 'ms-private' }, el('h4', {}, 'Private · agents cannot use'), el('div', {}, spare.map(k => el('span', { className: 'ms-chip' }, toolLogo(k), nameOf(k))))));
     return out;
   }
   function drawHub() {
