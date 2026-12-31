@@ -214,6 +214,8 @@
     return [
       el('div', { className: 'ms-title' }, el('span', { className: 'ms-mark' }, el('img', { src: logoSrc(), alt: '' })), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
+      // What Rose knows the business from. The server reads the website; the host comes from it, as text.
+      server.site?.readAt && !server.site.error ? el('p', { className: 'ms-site' }, `Read from ${server.site.host}`) : null,
       el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
       list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : null,
       el('button', { type: 'button', className: 'ms-add', onclick: addRoute }, '+ Add something agents can do'),
