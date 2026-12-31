@@ -94,8 +94,6 @@ body.wg2-only .app:not(.page-mode) .llm{grid-template-rows:auto minmax(0,1fr) au
 .wg2-jobbar-title{display:flex;flex-direction:column;line-height:1.2}.wg2-jobbar-title small{font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase;color:var(--orange-d)}.wg2-jobbar-title strong{font-size:14px;color:var(--ink)}
 .ra-offer{margin-top:12px}.ra-offer ul{margin:0 0 4px;padding-left:18px;font-size:13.5px}
 #messages .bubble .ra-offer{margin:12px 0 0;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none;box-shadow:none}
-.ra-choices{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:7px 13px;border-radius:14px;font-size:12.5px;line-height:1.35;text-align:left;white-space:normal}
-.ra-ideas{margin-top:16px}.ra-ideas[hidden]{display:none}
 
 /* ---- right: graph paper ---- */
 aside.right{position:relative}
@@ -221,19 +219,43 @@ aside.right.ws-on{background:#fdfdf9}
 .ms-drawer .wg2-actions{background:linear-gradient(rgba(250,244,238,0),#faf4ee 14px)}
 
 /* routes on the server card */
-.ms-add{display:block;width:100%;margin-top:10px;padding:11px;border:1.5px dashed rgba(255,255,255,.25);border-radius:12px;background:none;font:inherit;font-size:13px;font-weight:650;color:rgba(255,255,255,.75);cursor:pointer;transition:border-color .15s,color .15s,background .15s}
-.ms-add:hover,.ms-add:focus-visible{border-color:var(--orange);color:#fff;background:rgba(255,87,34,.12);outline:none}
 .ms-door-main b{margin-right:4px}
 .ms-app header>.wg2-icon{width:34px;height:34px;border-radius:10px;background:#f1e9e2}
 .gp-wires path.grow{stroke-dasharray:1200;stroke-dashoffset:1200;animation:ms-grow 1.1s ease-out forwards}
 @keyframes ms-grow{to{stroke-dashoffset:0}}
 @media(prefers-reduced-motion:reduce){.gp-wires path.grow{animation:none;stroke-dashoffset:0}.ms-drawer{animation:none}}
 
-/* chat starters */
-.ra-ideas{margin-top:22px}
-.ra-ideas>p{margin:0 0 10px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
-.ra-ideas>div{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ra-starter{display:flex;align-items:center;gap:9px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:13px;font-weight:650;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,transform .15s}
-.ra-starter:hover,.ra-starter:focus-visible{border-color:var(--orange);transform:translateY(-1px);outline:none}
-.ra-starter .wg2-icon{width:28px;height:28px;border-radius:8px;background:var(--orange-t)}.ra-starter .wg2-icon svg{width:15px;height:15px;stroke:var(--orange-d)}
-.ra-suggest{margin-top:12px;padding:0;border:0;background:none;font:inherit;font-size:13px;font-weight:650;color:var(--orange-d);cursor:pointer}.ra-suggest:hover{text-decoration:underline}
+/* possible routes: drawn, not built */
+.ms-maybe{display:grid;gap:8px}
+.ms-maybe h3{margin:2px 0 2px;color:var(--ink-3);font-size:10.5px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.ms-ghost{display:flex;align-items:center;gap:11px;width:100%;padding:9px 14px 9px 10px;border:1.5px dashed rgba(25,19,15,.28);border-radius:12px;background:rgba(255,255,255,.82);font:inherit;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.ms-ghost:hover,.ms-ghost:focus-visible{border-color:var(--orange);border-style:solid;background:#fff}
+.ms-ghost>span:not(.wg2-icon){flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.ms-ghost strong{font-size:13.5px;font-weight:650;overflow-wrap:anywhere}.ms-ghost small{font-size:11.5px;color:var(--ink-2)}
+.ms-ghost .wg2-icon{width:30px;height:30px;border-radius:9px}.ms-ghost .wg2-icon svg{width:15px;height:15px}
+.ms-ghost b{color:var(--ink-3);font-size:19px;font-weight:400;line-height:1}.ms-ghost:hover b{color:var(--orange)}
+.gp-wires path.maybe{stroke:rgba(25,19,15,.22)}
+
+/* ---- the chat: plain paper, her words as text, yours in one quiet bubble ---- */
+body.wg2-only .app:not(.page-mode) .llm{background:#fff;border-right:1px solid var(--line)}
+body.wg2-only .app:not(.page-mode) .thread{gap:18px;scrollbar-width:thin}
+body.wg2-only #messages .role{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.wg2-only #messages .turn{position:relative;gap:0}
+body.wg2-only #messages .bubble{font-size:14.5px;line-height:1.5}
+body.wg2-only #messages .assistant .bubble{width:100%;box-sizing:border-box;padding:0;border:0;border-radius:0;background:none;box-shadow:none;color:var(--ink)}
+body.wg2-only #messages .user .bubble{max-width:88%;padding:9px 14px;border-radius:16px 16px 4px 16px;background:#f3ece6;color:var(--ink);box-shadow:none}
+body.wg2-only #messages .bubble .ra-offer{margin:0;padding:0;border:0}
+body.wg2-only #messages .ra-offer small{display:block;margin-top:8px;color:#25683f;font-size:12.5px;font-weight:650}
+.ra-choices{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}.ra-choices .ra-button{padding:6px 12px;font-size:12.5px;font-weight:600;line-height:1.35;text-align:left;white-space:normal;border-radius:14px}
+.ra-ideas{margin-top:12px}.ra-ideas p{margin:0 0 16px;color:var(--ink-2);font-size:14.5px;line-height:1.5}
+body.wg2-only .app:not(.page-mode) .empty h1{font-size:25px;line-height:1.15;letter-spacing:-.02em}
+/* one line to type in: add a file, write, send */
+body.wg2-only .composer .tool,body.wg2-only [data-starter-workflows]{display:none!important}
+@media(min-width:901px){
+body.wg2-only .app:not(.page-mode) .composer{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:end;border:1px solid rgba(25,19,15,.16);border-radius:24px!important;box-shadow:none;background:#fff;padding:5px}
+body.wg2-only .app:not(.page-mode) .composer:focus-within{border-color:var(--orange);box-shadow:0 0 0 3px rgba(255,87,34,.12)}
+body.wg2-only .app:not(.page-mode) .composer .bar{display:contents}
+body.wg2-only .app:not(.page-mode) .composer .bar-left{grid-area:2/1}body.wg2-only .app:not(.page-mode) .composer .bar-right{grid-area:2/3}
+body.wg2-only .app:not(.page-mode) .composer textarea{grid-area:2/2;min-height:36px!important;padding:8px 8px!important;box-sizing:border-box;font-size:14.5px;line-height:20px}
+body.wg2-only .app:not(.page-mode) .composer .attached-docs{grid-area:1/1/2/-1}
+}

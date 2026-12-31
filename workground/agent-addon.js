@@ -207,13 +207,30 @@
   const subOf = a => (a.id === 'quote' && limit() ? `Sends prices up to $${server.maxAmount}` : a.id === 'booking' ? (server.booking.rules.approval === 'ask' ? 'Waits for your OK' : 'Straight into your calendar') : a.id === 'answers' ? `${server.facts} ${server.facts === 1 ? 'fact' : 'facts'}` : a.line);
   const door = a => el('li', { className: `ms-door on${at === a.id ? ' open' : ''}`, 'data-route': a.id },
     el('button', { type: 'button', className: 'ms-door-main', onclick: () => go(a.id) }, icon(a.id), el('span', {}, el('strong', {}, a.title), el('small', {}, subOf(a))), el('b', { 'aria-hidden': 'true' }, '›')));
-  // "Add" starts the conversation with Rose; she builds the route.
-  const addRoute = () => { go('chat'); input.value = 'Let customers\' agents '; input.focus(); input.setSelectionRange(input.value.length, input.value.length); };
+  // What could be added next: only things that really work, with this business's own services from its website.
+  // Pressing one starts the conversation with Rose; she builds the route.
+  function possible() {
+    const out = [], add = (id, title, line, text) => out.push({ id, title, line, text }), same = t => t.toLowerCase().trim();
+    const booked = bookingOn() ? server.booking.rules.services.map(s => same(s.name)) : [], found = (server.site?.services ?? []).filter(n => !booked.includes(same(n))).slice(0, 4);
+    for (const name of found) add('booking', `Book: ${name}`, 'In your Google Calendar', `Let customers' agents book ${name}`);
+    if (!bookingOn() && !found.length) add('booking', 'Book a time', 'In your Google Calendar', 'Let customers\' agents book appointments');
+    if (!server.quote) add('quote', 'Ask for a quote', 'You send the price', 'Let customers\' agents ask for a quote');
+    if (!server.quote || !limit()) add('quote', 'Get a listed price right away', 'Up to a limit you set', 'Send my listed prices by themselves, up to a limit');
+    if (!server.callback) add('callback', 'Ask for a call back', 'You get in touch', 'Let customers\' agents ask me to call back');
+    if (!server.published) add('answers', 'Get answers', 'From the facts you saved', 'Let customers\' agents ask questions about my business');
+    return out;
+  }
+  function maybeView() {
+    const list = possible();
+    return list.length ? [el('section', { className: 'ms-maybe', 'aria-label': 'Possible routes' }, el('h3', {}, 'Possible routes'),
+      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
+  }
   // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
   function siteLine() {
     const site = server.site;
     if (!server.website || !site) return null;
-    const label = site.reading ? `Reading ${site.host}…` : site.error ? `Could not read ${site.host}: ${site.error}` : site.readAt ? `Read from ${site.host}` : `Read ${site.host}`;
+    const host = site.host || server.website.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
+    const label = site.reading ? `Reading ${host}…` : site.error ? `Could not read ${host}: ${site.error}` : site.readAt ? `Read from ${host}` : `Read ${host}`;
     return el('button', { type: 'button', className: `ms-site${site.error ? ' bad' : ''}`, disabled: Boolean(site.reading) || busy, title: 'Read the website again',
       onclick: () => then('readsite') }, label);
   }
@@ -225,8 +242,7 @@
       // What Rose knows the business from. The server reads the website; the host comes from it, as text.
       siteLine(),
       el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
-      list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : null,
-      el('button', { type: 'button', className: 'ms-add', onclick: addRoute }, '+ Add something agents can do'),
+      list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : el('p', { className: 'ms-hint' }, 'Pick a possible route, or tell Rose.'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
     ].filter(Boolean);
   }
@@ -270,7 +286,7 @@
   function drawHub() {
     // Redrawing must not lose a keyboard user's place on the switches.
     const held = hub.contains(document.activeElement) ? [document.activeElement.className, document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent] : hub.held;
-    if (server) { hub.classList.toggle('paused', server.paused); hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); cards.replaceChildren(...landings()); }
+    if (server) { hub.classList.toggle('paused', server.paused); hub.replaceChildren(...hubView()); visitors.replaceChildren(...agentsView()); below.replaceChildren(...belowView()); barEnd.replaceChildren(...barView()); const picked = document.activeElement?.dataset?.maybe; cards.replaceChildren(...landings(), ...maybeView()); if (picked) [...cards.querySelectorAll('.ms-ghost')].find(b => b.dataset.maybe === picked)?.focus({ preventScroll: true }); }
     else hub.replaceChildren(el('p', { className: trouble ? 'gp-bad' : '' }, trouble || 'Loading…'));
     hub.held = held;
     const again = held && (document.activeElement === document.body || hub.contains(document.activeElement)) && [...hub.querySelectorAll('button')].find(b => b.className === held[0] && (b.getAttribute('aria-label') ?? b.textContent) === held[1]);
@@ -306,17 +322,20 @@
       const lx = x(from.right), tx = x(t.left), ty = y(t.top) + Math.min(30, t.height / 2), mid = (lx + tx) / 2;
       out.push(line(`M${lx} ${ry}H${mid}V${ty}H${tx}`, !server.paused, grow));
     }
+    // Possible routes hang off the server on one faint line.
+    const ghosts = [...cards.querySelectorAll('.ms-ghost')].map(g => g.getBoundingClientRect()).filter(g => g.left > from.right);
+    if (ghosts.length) {
+      const lx = x(from.right), tx = x(ghosts[0].left), mid = (lx + tx) / 2 + 9, sy = y(from.bottom) - 22, ys = ghosts.map(g => y(g.top) + g.height / 2);
+      const path = line(`M${lx} ${sy}H${mid}M${mid} ${Math.min(sy, ...ys)}V${Math.max(sy, ...ys)}${ys.map(v => `M${mid} ${v}H${tx}`).join('')}`, false, false);
+      path.classList.add('maybe'); out.unshift(path);
+    }
     wires.replaceChildren(...out);
   }
   new ResizeObserver(wire).observe(sheet);
 
   // ---- Rose's chat: she answers and proposes; a button does it ----
   const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
-  // Starters: each begins a conversation in which Rose builds that route.
-  const STARTERS = [['booking', 'Book appointments', 'Let customers\' agents book appointments'], ['quote', 'Ask for quotes', 'Let customers\' agents ask for a quote'], ['callback', 'Ask for a call back', 'Let customers\' agents ask me to call back'], ['answers', 'Answer questions', 'Let customers\' agents ask questions about my business']];
-  const ideas = el('div', { className: 'ra-ideas' }, el('p', {}, 'Add something agents can do'), el('div', {}, STARTERS.map(([id, label, text]) => el('button', { type: 'button', className: 'ra-starter', onclick: () => say(text) }, icon(id), label))),
-    el('button', { type: 'button', className: 'ra-suggest', onclick: () => say('What do you suggest?') }, 'What do you suggest?'));
-  document.getElementById('emptyState')?.append(ideas);
+  document.getElementById('emptyState')?.append(el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?'))));
   const LABEL = { quote: 'Quote requests', callback: 'Call back requests', paused: 'Pause everything', maxAmount: 'Send listed prices by themselves up to' };
   const shown = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? 'never, you answer each one' : `$${value}`);
   // Rose's offer to add a route builds it with one press. Booking rules she gathered are saved as they are;
