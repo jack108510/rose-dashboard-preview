@@ -566,7 +566,7 @@
     if (at === 'tools' && server) drawTools();
     // The calendar the rules were waiting for is here: carry on where they left off.
     if (resume && server?.apps.includes('googlecalendar')) { resume = false; go('booking'); }
-    if (calChat && server?.apps.includes('googlecalendar')) { calChat = false; waitingFor = ''; readCalendar(); }
+    if (calChat && server?.apps.includes('googlecalendar')) { calChat = false; waitingFor = ''; talkBox.querySelectorAll('.rc-cals').forEach(x => x.closest('.ra-offer').replaceWith(el('small', { role: 'status' }, 'Google Calendar is connected.'))); readCalendar(); }
     // A form someone is filling in is never redrawn under them.
     if (!drawn || (at === 'booking' && !(side.contains(document.activeElement) && document.activeElement.matches('input,select')))) drawSide();
     drawn = Boolean(server);
@@ -683,7 +683,10 @@
     bubble.append(hoursStep(g)); down();
   }
   const bad = (box, text) => { box.querySelector('.gp-bad')?.remove(); box.querySelector('.ra-row').before(el('p', { className: 'gp-bad', role: 'alert' }, text)); };
-  const hoursText = hours => Object.entries(hours).map(([d, h]) => `${DAY[d]} ${clock(h.from)} to ${clock(h.to)}`).join(', ');
+  // Days in a row with the same hours read as one: "Mon to Fri, 8:30 am to 4:30 pm".
+  const hoursText = hours => { const keys = Object.keys(DAY), out = [];
+    for (const d of keys.filter(k => hours[k])) { const t = `${clock(hours[d].from)} to ${clock(hours[d].to)}`, last = out.at(-1); if (last?.t === t && keys.indexOf(d) === last.end + 1) last.end += 1; else out.push({ t, start: keys.indexOf(d), end: keys.indexOf(d) }); }
+    return out.map(g => `${DAY[keys[g.start]]}${g.end > g.start ? ` to ${DAY[keys[g.end]]}` : ''}, ${g.t}`).join('; '); };
   function hoursStep(g) {
     const cal = g.calendars.length > 1 && el('select', { 'aria-label': 'Calendar bookings go in', onchange: event => { const c = g.calendars.find(x => x.id === event.target.value); bk.calendarId = c.id; bk.calendarName = c.name; if (c.timezone) { bk.timezone = c.timezone; zone.textContent = c.timezone; } } },
       ...g.calendars.map(c => el('option', { value: c.id, selected: c.id === bk.calendarId }, c.name)));
