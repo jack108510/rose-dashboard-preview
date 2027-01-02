@@ -221,7 +221,7 @@
     ask('What should customers\' agents be able to ask you for?', title => {
       const name = title.trim().replace(/\.$/, '').slice(0, 80);
       if (customs().some(c => c.title.toLowerCase() === name.toLowerCase())) return rose(`You already have "${name}".`);
-      ask('What should the agent send you with it? List a few things, like "clinic name, number of vets".', list => offerCustom(name, list),
+      ask('What should the agent send you with it? List a few things, like "job address, date needed".', list => offerCustom(name, list),
         button('Nothing else', () => { waiting = null; clearOffers(); turn('owner', 'Nothing else.'); offerCustom(name, ''); }));
     });
   }
@@ -597,7 +597,8 @@
   new ResizeObserver(wire).observe(sheet);
 
   // ---- Rose's chat: she answers and proposes; a button does it ----
-  const say = text => { input.value = text; document.getElementById('commandForm').requestSubmit(); };
+  // A button's message is a new topic: it never answers a question Rose asked earlier.
+  const say = text => { waiting = null; asked = ''; input.value = text; document.getElementById('commandForm').requestSubmit(); };
   const LABEL = { quote: 'Quote requests', callback: 'Call back requests', paused: 'Pause everything', maxAmount: 'Send listed prices by themselves up to' };
   const shown = (key, value) => (typeof value === 'boolean' ? (value ? 'on' : 'off') : value === '' ? 'never, you answer each one' : `$${value}`);
   // Rose's offer to add a route builds it with one press. Booking rules she gathered are saved as they are;
