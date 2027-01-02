@@ -131,7 +131,7 @@
   // until Publish.
   const SECTIONS = [['About'], ['Hours'], ['Address'], ['Phone'], ['Email'], ['Service area'], ['Services', 1], ['Prices', 1], ['How to book'], ['Good to know', 1], ['Never promise', 1]];
   const ASKS = [['Hours', 'What are your hours?'], ['Address', 'What is your address?'], ['Phone', 'What phone number should agents give customers?'], ['Service area', 'What area do you serve?']];
-  let info = null, asked = '', skipped = new Set();
+  let info = null, asked = '', skipped = new Set(), waiting = null;
   async function loadInfo() {
     info = null;
     try { const got = await api('facts'); info = { ...got, rows: got.rows.map(r => ({ ...r })) }; } catch (error) { info = { rows: [], host: '', error: '', failed: error.message }; }
@@ -160,7 +160,7 @@
   }
   async function checkInfo() {
     if (talking) return;
-    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; skipped = new Set();
+    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; waiting = null; skipped = new Set();
     const bubble = turn('rose', 'Getting your info…'); down();
     await loadInfo();
     if (info.failed) { say_(bubble, `I could not get your info: ${info.failed}`); bubble.append(el('div', { className: 'ra-choices' }, button('Try again', checkInfo))); return down(); }
@@ -206,6 +206,53 @@
   function editInfoAgain(box) {
     const again = el('div', { className: 'ra-offer rc-check' }, infoList(true), el('div', { className: 'ra-row' }, button('Done', () => { again.closest('.turn')?.remove(); ready(); }, true)));
     box.replaceWith(again); down();
+  }
+
+  // ---- custom routes: anything else customers' agents can ask for. Each one waits for the owner. ----
+  const customs = () => (Array.isArray(server?.custom) ? server.custom : []).filter(c => c.enabled);
+  const rose = (text, ...kids) => { const bubble = turn('rose', text); if (kids.length) bubble.append(...kids); down(); return bubble; };
+  const ask = (text, reply, ...choices) => { waiting = reply; rose(text, choices.length ? el('div', { className: 'ra-choices' }, choices) : null); input.focus(); };
+  async function startCustom() {
+    if (talking || !server) return;
+    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; waiting = null;
+    if (!Array.isArray(server.custom)) return rose('Custom routes need the MCP server\'s update first. Nothing was changed.');
+    ask('What should customers\' agents be able to ask you for?', title => {
+      const name = title.trim().replace(/\.$/, '').slice(0, 80);
+      if (customs().some(c => c.title.toLowerCase() === name.toLowerCase())) return rose(`You already have "${name}".`);
+      ask('What should the agent send you with it? List a few things, like "clinic name, number of vets".', list => offerCustom(name, list),
+        button('Nothing else', () => { waiting = null; clearOffers(); turn('owner', 'Nothing else.'); offerCustom(name, ''); }));
+    });
+  }
+  function offerCustom(title, list) {
+    const fields = [...new Set(list.split(/,|\n|;|\band\b/i).map(x => x.trim().replace(/\.$/, '')).filter(Boolean))].slice(0, 6).map(label => ({ label: label[0].toUpperCase() + label.slice(1, 60) }));
+    const box = el('div', { className: 'ra-offer' }, el('dl', { className: 'rc-rules' },
+      el('div', {}, el('dt', {}, 'Route'), el('dd', {}, el('span', {}, title))),
+      el('div', {}, el('dt', {}, 'Agents send'), el('dd', {}, [...fields.map(f => f.label), 'Customer\'s name, and email or phone'].map(x => el('span', {}, x)))),
+      el('div', {}, el('dt', {}, 'Then'), el('dd', {}, el('span', {}, 'It waits for you under Waiting for you')))));
+    const row = el('div', { className: 'ra-row' }, button('Build it', async () => {
+      row.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try {
+        server = await api('customroutes', { custom: [...server.custom, { title, fields }] }); drawAll();
+        box.replaceChildren(el('small', { role: 'status' }, 'Built. It is on the map.'));
+        if (!server.published) setTimeout(checkInfo);
+      } catch (error) { row.querySelectorAll('button').forEach(b => { b.disabled = false; }); box.append(el('p', { className: 'gp-bad', role: 'alert' }, `Not built: ${error.message}`)); }
+      down();
+    }, true), button('Start again', () => startCustom()));
+    box.append(row);
+    rose(server.published ? 'Here is the route. Customers\' agents can use it as soon as you build it.' : 'Here is the route. Customers\' agents will see it once you publish.', box);
+  }
+  async function showCustom(c) {
+    if (talking) return;
+    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; waiting = null;
+    const box = el('div', { className: 'ra-offer' });
+    const row = el('div', { className: 'ra-row' }, button('Remove it', async () => {
+      row.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try { server = await api('customroutes', { custom: server.custom.filter(x => x.id !== c.id) }); drawAll(); box.replaceChildren(el('small', { role: 'status' }, 'Removed. Agents cannot ask for it any more.')); }
+      catch (error) { row.querySelectorAll('button').forEach(b => { b.disabled = false; }); box.append(el('p', { className: 'gp-bad', role: 'alert' }, `Not removed: ${error.message}`)); }
+      down();
+    }));
+    box.append(row);
+    rose(`${c.title}. Agents send ${[...c.fields.map(f => f.label.toLowerCase()), 'the customer\'s name and email or phone'].join(', ')}. It waits for you.`, box);
   }
 
   // ---- tools: what is connected, and a search over everything that could be ----
@@ -377,9 +424,10 @@
   function requestCard(r) {
     const amount = el('input', { type: 'number', placeholder: 'Price ($)', 'aria-label': 'Price in dollars', value: prices.get(r.id) ?? '', oninput: event => prices.set(r.id, event.target.value) }), { contact, contact_consent, ...facts } = r.details;
     const answer = (action, extra = {}) => async () => { if (busy) return; busy = true; try { await api('act', { id: r.id, action, version: r.version, ...extra }); trouble = ''; } catch (error) { trouble = error.message; } busy = false; await load(); };
-    const quote = r.type === 'quote_request';
-    return el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, `${quote ? 'Quote' : 'Call back'}${r.test ? ' · test' : ''}`), el('p', { className: 'ms-ask-title' }, contact?.name ?? ''),
-      el('ul', { className: 'ms-args' }, [...Object.entries(facts), ['reach them at', contact?.email || contact?.phone || '']].map(([k, v]) => el('li', {}, el('b', {}, words(k)), ' ', typeof v === 'string' ? v : JSON.stringify(v)))),
+    const quote = r.type === 'quote_request', own = r.type === 'custom_request' ? (server.custom ?? []).find(c => c.id === r.details.route) : null;
+    const { route, ...shown } = facts, label = k => own?.fields.find(f => f.name === k)?.label.toLowerCase() ?? words(k);
+    return el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, `${quote ? 'Quote' : r.type === 'custom_request' ? own?.title ?? 'Request' : 'Call back'}${r.test ? ' · test' : ''}`), el('p', { className: 'ms-ask-title' }, contact?.name ?? ''),
+      el('ul', { className: 'ms-args' }, [...Object.entries(r.type === 'custom_request' ? shown : facts), ['reach them at', contact?.email || contact?.phone || '']].map(([k, v]) => el('li', {}, el('b', {}, label(k)), ' ', typeof v === 'string' ? v : JSON.stringify(v)))),
       el('div', { className: 'ra-row' }, quote && amount, button(quote ? 'Send price' : 'I will call', () => { if (quote && amount.value === '') return amount.focus(); return answer('approve', { terms: quote ? { amount: Number(amount.value) } : { note: 'The business will get in touch' } })(); }, true), button('Decline', answer('reject'))));
   }
   // A big logo from the website is made icon-sized once, and the small one is kept.
@@ -402,7 +450,7 @@
     return [icon('agents'), el('h3', {}, 'Customers\' agents'), el('p', { className: `ms-reach${open ? ' on' : ''}` }, open ? 'Can reach you' : server.paused ? 'Paused' : 'Not published yet')];
   }
   // A route is one thing customers' agents can do, added through Rose. Only added routes are drawn.
-  const routes = () => ACTIONS.filter(a => a.on());
+  const routes = () => [...ACTIONS.filter(a => a.on()), ...customs().map(c => ({ id: c.id }))];
   const limit = () => server.maxAmount !== '' && server.maxAmount != null;
   const subOf = a => (a.id === 'quote' && limit() ? `Sends prices up to $${server.maxAmount}` : a.id === 'booking' ? (server.booking.rules.approval === 'ask' ? 'Waits for your OK' : 'Straight into your calendar') : a.id === 'answers' ? `${server.facts} ${server.facts === 1 ? 'fact' : 'facts'}` : a.line);
   const door = a => el('li', { className: `ms-door on${at === a.id ? ' open' : ''}`, 'data-route': a.id },
@@ -417,12 +465,13 @@
     if (!server.quote) add('quote', 'Ask for a quote', 'You send the price, or Rose does', 'Let customers\' agents ask for a quote');
     if (!server.callback) add('callback', 'Ask for a call back', 'You get in touch', 'Let customers\' agents ask me to call back');
     if (!server.published) add('answers', 'Get answers', 'From info you approve', '');
+    if (Array.isArray(server.custom)) add('other', 'Custom route', 'Anything else they can ask for', '');
     return out;
   }
   function maybeView() {
     const list = possible();
     return list.length ? [el('section', { className: 'ms-maybe', 'aria-label': 'Possible routes' }, el('h3', {}, 'Possible routes'),
-      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return checkInfo(); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
+      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return checkInfo(); if (m.id === 'other') return startCustom(); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
   }
   // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
   function siteLine() {
@@ -442,8 +491,9 @@
       siteLine(),
       // Where customers' agents reach this server. Pressing it opens everything needed to share it.
       el('button', { type: 'button', className: `ms-addr${at === 'info' ? ' open' : ''}`, onclick: () => go('info') }, el('small', {}, 'MCP address'), el('span', {}, server.endpoint.replace(/^https:\/\//, '')), el('b', { 'aria-hidden': 'true' }, '›')),
-      el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
-      list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : el('p', { className: 'ms-hint' }, 'Pick a possible route, or tell Rose.'),
+      el('h3', {}, list.length || customs().length ? 'Routes' : 'No routes yet'),
+      list.length || customs().length ? el('ul', { className: 'ms-doors' }, list.map(door), customs().map(c => el('li', { className: 'ms-door on', 'data-route': c.id },
+        el('button', { type: 'button', className: 'ms-door-main', onclick: () => showCustom(c) }, icon('other'), el('span', {}, el('strong', {}, c.title), el('small', {}, 'Waits for you')), el('b', { 'aria-hidden': 'true' }, '›'))))) : el('p', { className: 'ms-hint' }, 'Pick a possible route, or tell Rose.'),
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
     ].filter(Boolean);
   }
@@ -487,7 +537,7 @@
           el('div', {}, el('h4', {}, 'Agents can'), lines(['See open times', 'Hold a time', server.booking.rules.approval === 'ask' ? 'Book, which waits for your OK' : 'Book inside your rules', 'Cancel their own booking'], 'yes')),
           el('div', {}, el('h4', {}, 'They never'), lines(['See your events', 'Change your events'], 'no')))));
     }
-    if (on.has('quote') || on.has('callback')) out.push(el('section', { className: 'ms-app', 'data-for': 'quote callback' }, el('header', {}, icon('callback'), el('div', {}, el('h3', {}, 'You'), el('span', {}, waiting ? `${waiting} waiting for you` : 'Requests wait for you, below')))));
+    if (on.has('quote') || on.has('callback') || customs().length) out.push(el('section', { className: 'ms-app', 'data-for': ['quote', 'callback', ...customs().map(c => c.id)].join(' ') }, el('header', {}, icon('callback'), el('div', {}, el('h3', {}, 'You'), el('span', {}, waiting ? `${waiting} waiting for you` : 'Requests wait for you, below')))));
     return out;
   }
   function drawHub() {
@@ -618,7 +668,7 @@
   const openChat = () => { chatReady = true; if (talkBox.classList.contains('rc-empty') || !talkBox.childElementCount) { talkBox.classList.remove('rc-empty'); talkBox.replaceChildren(newChat()); } };
   const clearOffers = () => talkBox.querySelectorAll('.ra-choices, .ra-offer:not(.rc-pick):not(.rc-key):has(button)').forEach(x => x.remove());
   const turn = (role, text) => { const bubble = el('div', { className: 'bubble' }, el('span', { className: 'bubble-text' }, text)); talkBox.append(el('div', { className: `turn ${role === 'owner' ? 'user' : 'assistant'}` }, el('span', { className: 'role' }, role === 'owner' ? 'You' : 'Rose'), bubble)); return bubble; };
-  const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; asked = ''; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
+  const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; asked = ''; waiting = null; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
   function drawChat(turns) {
     talkBox.replaceChildren(); talkBox.classList.toggle('rc-empty', !turns.length);
     if (!turns.length) return talkBox.append(el('div', { className: 'empty' }, el('h1', {}, ASK), el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?')))));
@@ -633,7 +683,7 @@
   async function talk(text, more = {}) {
     if (talking) return;
     talking = true; chatReady = true;
-    asked = ''; openChat();
+    asked = ''; waiting = null; openChat();
     clearOffers(); // options from an earlier reply are out of date
     const picks = [...talkBox.querySelectorAll('.rc-picks input')];
     if (picks.length && !more.services) more = { ...more, ticked: picks.filter(x => x.checked).map(x => x.value) };
@@ -654,12 +704,25 @@
     if (!text || talking) return;
     document.body.classList.remove('rc-files');
     input.value = ''; input.style.height = 'auto';
+    if (waiting) { const reply = waiting; waiting = null; clearOffers(); turn('owner', text); return reply(text); }
     if (asked) return answer(text);
     talk(text);
   }, true);
-  // What used to be buttons above the map: ask Rose, or press one of these.
-  document.querySelector('#commandForm > .composer').before(el('div', { className: 'rc-starters', 'aria-label': 'Ask Rose to' },
-    button('Connect a customer\'s agent', connectAgent), button('Manage tools', () => openTools()), button('Server settings', () => go('info'))));
+  // The + beside the message box: everything that is not a message. The old page's "Add to Builder" menu is not used here.
+  const plus = document.getElementById('attachDoc'), item = (label, run) => el('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenu(); run(); } }, label);
+  const menu = el('div', { className: 'rc-menu', role: 'menu', 'aria-label': 'More', hidden: true },
+    item('Add a custom route', startCustom), item('Connect a customer\'s agent', connectAgent), item('Manage tools', () => openTools()), item('Server settings', () => go('info')),
+    item('Attach a file', () => document.getElementById('docInput')?.click()));
+  document.getElementById('commandForm').append(menu);
+  const closeMenu = () => { menu.hidden = true; plus?.setAttribute('aria-expanded', 'false'); };
+  plus?.addEventListener('click', event => {
+    if (!building()) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    menu.hidden = !menu.hidden; plus.setAttribute('aria-expanded', String(!menu.hidden));
+    if (!menu.hidden) menu.querySelector('button').focus();
+  }, true);
+  document.addEventListener('click', event => { if (!menu.hidden && !menu.contains(event.target) && event.target !== plus) closeMenu(); });
+  menu.addEventListener('keydown', event => { if (event.key === 'Escape') { event.stopPropagation(); closeMenu(); plus?.focus(); } });
   const builder = window.runRoseLlm;
   // Nothing else in the old page may start its own builder here.
   if (typeof builder === 'function') window.runRoseLlm = async (text, options = {}) => (options.approvedPlan || files() ? builder(text, options) : '');
