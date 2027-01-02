@@ -517,7 +517,7 @@
     bubble.append(el('div', { className: 'ra-offer rc-key' }, el('code', {}, command), el('div', { className: 'ra-row' }, button('Copy', event => { navigator.clipboard.writeText(command).then(() => { event.target.textContent = 'Copied'; }, () => { event.target.textContent = 'Select and copy it'; }); }, true))));
     down(); await load();
   };
-  const barView = () => [button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused }))];
+  const barView = () => [button('Manage connections', () => openTools()), button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused }))];
   function belowView() {
     const waiting = server.booking.bookings.filter(b => b.state === 'waiting'), coming = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).sort((a, b) => a.start - b.start), unsure = server.booking.bookings.filter(b => ['confirming', 'cancelling'].includes(b.state)), asks = waitingRequests();
     return [
@@ -683,9 +683,10 @@
     }
     if (!g.calendars?.length) { say_(bubble, 'Your Google account has no calendar Rose can add bookings to.'); return down(); }
     if (!info) await loadInfo();
-    const known = [...new Set((info?.rows ?? []).filter(r => r.label === 'Services' && r.text.trim() && r.text.length <= 80).map(r => r.text.trim()))];
-    bk = { ...blank(), ...structuredClone(server.booking.rules ?? {}), calendarId: g.calendarId, calendarName: g.calendarName, timezone: g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, hours: g.hours ?? server.booking.rules?.hours ?? {}, known };
-    say_(bubble, g.hours ? `I read ${g.calendarName}. Over the last 4 weeks you were usually busy at these times, so I think these are your hours. I only looked at the times, not what your events are.` : `I read ${g.calendarName}, but it did not show a clear pattern. Tick the days you take bookings.`);
+    // From the website: Services lines, and the names in Prices lines ("Drain clearing: $150").
+    const known = [...new Set((info?.rows ?? []).flatMap(r => r.label === 'Services' ? [r.text.trim()] : r.label === 'Prices' ? [r.text.split(/[:–—-]\s*\$|\s\$|:/)[0].trim()] : []).filter(t => t.length >= 3 && t.length <= 80))];
+    bk = { ...blank(), ...structuredClone(server.booking.rules ?? {}), calendarId: g.calendarId, calendarName: g.calendarName, timezone: g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, hours: g.hours ?? server.booking.rules?.hours ?? {}, known, found: g.services ?? [] };
+    say_(bubble, g.hours ? `I read ${g.calendarName}. Over the last 4 weeks you were usually busy at these times, so I think these are your hours.` : `I read ${g.calendarName}, but it did not show a clear pattern. Tick the days you take bookings.`);
     bubble.append(hoursStep(g)); down();
   }
   const bad = (box, text) => { box.querySelector('.gp-bad')?.remove(); box.querySelector('.ra-row').before(el('p', { className: 'gp-bad', role: 'alert' }, text)); };
@@ -712,14 +713,23 @@
       }, true)));
     return box;
   }
+  // Every service Rose found, once each: what was set before, the business's tools, its website, then repeating calendar events.
+  // Calendar ones start unticked: a repeating event is not always something customers book.
+  function serviceList() {
+    const all = new Map(), add = (name, minutes, why, on) => { const key = name.toLowerCase(), had = all.get(key); if (had) { had.minutes ??= minutes; if (why && !had.why.includes(why)) had.why.push(why); had.on ||= on; } else all.set(key, { name, minutes: minutes ?? null, why: why ? [why] : [], on }); };
+    for (const s of bk.services ?? []) if (s.name) add(s.name, s.minutes || null, '', true);
+    for (const f of bk.found.filter(f => f.from !== 'your calendar')) add(f.name, f.minutes, `from ${nameFor(f.from)}`, true);
+    for (const name of bk.known) add(name, null, 'from your info', true);
+    for (const f of bk.found.filter(f => f.from === 'your calendar')) add(f.name, f.minutes, `${f.seen} times in your calendar`, false);
+    return [...all.values()].slice(0, 20).map(v => ({ ...v, why: v.why.join(', ') }));
+  }
   function servicesStep() {
     const rows = el('div', { className: 'rc-svc' });
-    const row = (name, on, minutes = '') => {
+    const row = (name, on, minutes = '', why = '') => {
       const tick = el('input', { type: 'checkbox', checked: on, 'aria-label': name }), mins = el('input', { type: 'number', min: 5, max: 720, step: 5, value: minutes, placeholder: '60', 'aria-label': `Minutes for ${name}` });
-      const r = el('div', { className: 'rc-svc-row' }, el('label', {}, tick, el('span', {}, name)), mins, el('small', {}, 'min')); r.v = { name, tick, mins }; return r;
+      const r = el('div', { className: 'rc-svc-row' }, el('label', {}, tick, el('span', {}, name, why && el('small', {}, why))), mins, el('small', {}, 'min')); r.v = { name, tick, mins }; return r;
     };
-    const had = new Map((bk.services ?? []).filter(s => s.name).map(s => [s.name, s.minutes]));
-    rows.append(...[...new Set([...had.keys(), ...bk.known])].map(n => row(n, true, had.get(n) ?? '')));
+    rows.append(...serviceList().map(v => row(v.name, v.on, v.minutes ?? '', v.why)));
     const more = el('input', { type: 'text', maxLength: 80, placeholder: 'Add something else', 'aria-label': 'Add something customers can book' });
     const add = () => { const name = more.value.trim(); if (!name) return more.focus(); if (![...rows.children].some(r => r.v.name.toLowerCase() === name.toLowerCase())) rows.append(row(name, true)); more.value = ''; rows.lastChild.querySelector('input[type=number]').focus(); };
     more.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); add(); } };
@@ -732,7 +742,8 @@
         bk.services = picked.map(v => ({ name: v.name, minutes: Number(v.mins.value) }));
         box.remove(); turn('owner', bk.services.map(s => `${s.name}, ${length(s.minutes)}`).join('; ')); limitsStep();
       }, true)));
-    rose(bk.known.length ? 'What can customers book, and how long does each take? These are the services from your info.' : 'What can customers book, and how long does each take?', box);
+    const n = rows.childElementCount, where = [...new Set(bk.found.map(f => (f.from === 'your calendar' ? 'your calendar' : nameFor(f.from))))];
+    rose(n ? `What can customers book, and how long does each take? I found ${n === 1 ? 'this' : `these ${n}`} in ${[...where, bk.known.length ? 'your info' : ''].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' and $1') || 'what you set before'}. Untick anything customers should not book.` : 'What can customers book, and how long does each take? I could not find any in your tools or info, so add them here.', box);
   }
   function limitsStep() {
     const num = (label, value, min, max, unit) => { const i = el('input', { type: 'number', min, max, value, 'aria-label': label }); return [i, el('label', { className: 'rc-line' }, el('span', {}, label), i, el('small', {}, unit))]; };

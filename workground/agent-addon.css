@@ -347,3 +347,4 @@ body.wg2-only #roseChat .bubble .rc-pick{margin-top:12px}.rc-picks{border-bottom
 .rc-svc{display:grid;gap:4px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:8px 10px}.rc-svc:empty{display:none}
 .rc-svc-row{display:grid;grid-template-columns:1fr 64px auto;align-items:center;gap:6px;font-size:13.5px}.rc-svc-row label{display:flex;gap:6px;align-items:center;min-width:0}.rc-svc-row input[type=number]{border:1px solid var(--line);border-radius:8px;padding:4px 6px;font:inherit;font-size:13px;width:100%;box-sizing:border-box}.rc-svc-row small{color:var(--ink-2)}
 .rc-cals{margin:0}
+.rc-svc-row label span{display:grid;gap:1px;min-width:0}.rc-svc-row label span small{font-size:11.5px;color:var(--ink-2);font-weight:400}
