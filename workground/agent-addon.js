@@ -346,7 +346,7 @@
     foundBox.replaceChildren(...(hits.length ? hits.map(({ t }) => row(t)) : [el('p', { className: 'tl-none' }, book.all.length ? `No tool called "${finder.value.trim()}".` : 'No tools can be connected here right now.')]));
   }
   finder.addEventListener('input', () => drawTools());
-  const toolsView = () => { drawTools(); return [back('Manage tools'), el('h2', { className: 'tl-h' }, 'Connected'), mineBox, note(), el('h2', { className: 'tl-h' }, 'Add a tool'),
+  const toolsView = () => { drawTools(); return [back('Manage connections'), el('h2', { className: 'tl-h' }, 'Connected'), mineBox, note(), el('h2', { className: 'tl-h' }, 'Add a tool'),
     !server.toolsShared && finder, foundBox]; };
   const quoteView = () => {
     const max = el('input', { type: 'number', min: 0, value: server.maxAmount, id: 'q-max' });
@@ -633,7 +633,7 @@
     go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; waiting = null;
     turn('owner', 'Set up booking.');
     if (server.apps.includes('googlecalendar')) return readCalendar();
-    if (server.toolsShared) return rose('This server still uses your Rose account\'s tools. Give it its own connections first.', el('div', { className: 'ra-choices' }, button('Open Manage tools', () => openTools('', true), true)));
+    if (server.toolsShared) return rose('This server still uses your Rose account\'s tools. Give it its own connections first.', el('div', { className: 'ra-choices' }, button('Open Manage connections', () => openTools('', true), true)));
     const bubble = rose('First, connect the calendar bookings go in. Customers\' agents only ever see open times, never what is in it.');
     bubble.append(await calPicker()); down();
   }
@@ -775,7 +775,7 @@
   }
   function buildButtons(said, doIt) {
     if (said.open === 'settings') return [button('Open Server settings', () => go('info'), true)];
-    if (said.open === 'tools') return [button('Open Manage tools', () => openTools(), true)];
+    if (said.open === 'tools') return [button('Open Manage connections', () => openTools(), true)];
     if (said.open === 'agent') return [button('Connect a customer\'s agent', connectAgent, true)];
     const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
     // Agents cannot reach anything until the owner has approved their info, so that is offered as the last step.
@@ -870,7 +870,7 @@
   // The + beside the message box: everything that is not a message. The old page's "Add to Builder" menu is not used here.
   const plus = document.getElementById('attachDoc'), item = (label, run) => el('button', { type: 'button', role: 'menuitem', onclick: () => { closeMenu(); run(); } }, label);
   const menu = el('div', { className: 'rc-menu', role: 'menu', 'aria-label': 'More', hidden: true },
-    item('Add a custom route', startCustom), item('Connect a customer\'s agent', connectAgent), item('Manage tools', () => openTools()), item('Server settings', () => go('info')),
+    item('Add a custom route', startCustom), item('Connect a customer\'s agent', connectAgent), item('Manage connections', () => openTools()), item('Server settings', () => go('info')),
     item('Attach a file', () => document.getElementById('docInput')?.click()));
   document.getElementById('commandForm').append(menu);
   plus?.setAttribute('aria-label', 'More'); plus?.setAttribute('aria-haspopup', 'menu');
