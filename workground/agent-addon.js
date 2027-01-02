@@ -129,7 +129,7 @@
   // Rose shows what she found, the owner says it is right or changes it, she asks for each common thing still missing
   // (one question at a time, each can be skipped), then one Publish. These turns stay on this page; nothing is saved
   // until Publish.
-  const SECTIONS = [['About'], ['Hours'], ['Address'], ['Phone'], ['Email'], ['Service area'], ['Services', 1], ['Prices', 1], ['How to book'], ['Good to know', 1], ['Never promise', 1]];
+  const SECTIONS = [['About'], ['Hours'], ['Address'], ['Phone'], ['Email'], ['Service area'], ['Services', 1], ['Prices', 1], ['How to book'], ['Privacy', 1], ['Good to know', 1], ['Never promise', 1]];
   const ASKS = [['Hours', 'What are your hours?'], ['Address', 'What is your address?'], ['Phone', 'What phone number should agents give customers?'], ['Service area', 'What area do you serve?']];
   let info = null, asked = '', skipped = new Set(), waiting = null;
   async function loadInfo() {
