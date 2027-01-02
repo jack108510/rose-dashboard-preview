@@ -674,7 +674,13 @@
   async function readCalendar() {
     const bubble = rose('Reading your calendar…');
     let g;
-    try { g = await api('bookingguess'); } catch (error) { say_(bubble, `I could not read your calendar: ${error.message}`); bubble.append(el('div', { className: 'ra-choices' }, button('Try again', readCalendar))); return down(); }
+    try { g = await api('bookingguess'); } catch (error) {
+      // An MCP server from before this step does not know it: set booking up by hand in the panel instead.
+      if (/not found/i.test(error.message)) { say_(bubble, 'Reading your calendar needs the MCP server\'s update first. You can set booking up by hand for now.'); bubble.append(el('div', { className: 'ra-choices' }, button('Set it up by hand', () => go('booking'), true))); return down(); }
+      say_(bubble, `I could not read your calendar: ${error.message}`);
+      bubble.append(el('div', { className: 'ra-choices' }, button('Try again', () => { bubble.closest('.turn')?.remove(); readCalendar(); })));
+      return down();
+    }
     if (!g.calendars?.length) { say_(bubble, 'Your Google account has no calendar Rose can add bookings to.'); return down(); }
     if (!info) await loadInfo();
     const known = [...new Set((info?.rows ?? []).filter(r => r.label === 'Services' && r.text.trim() && r.text.length <= 80).map(r => r.text.trim()))];
