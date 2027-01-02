@@ -210,7 +210,7 @@
 
   // ---- custom routes: anything else customers' agents can ask for. Each one waits for the owner. ----
   const customs = () => (Array.isArray(server?.custom) ? server.custom : []).filter(c => c.enabled);
-  const rose = (text, ...kids) => { const bubble = turn('rose', text); if (kids.length) bubble.append(...kids); down(); return bubble; };
+  const rose = (text, ...kids) => { const bubble = turn('rose', text); bubble.append(...kids.filter(Boolean)); down(); return bubble; };
   const ask = (text, reply, ...choices) => { waiting = reply; rose(text, choices.length ? el('div', { className: 'ra-choices' }, choices) : null); input.focus(); };
   async function startCustom() {
     if (talking || !server) return;
@@ -483,7 +483,7 @@
       onclick: () => { server.site.reading = true; drawHub(); return then('readsite'); } }, label);
   }
   function hubView() {
-    const list = routes(), state = server.paused ? 'paused' : server.published ? 'on' : '';
+    const list = ACTIONS.filter(a => a.on()), state = server.paused ? 'paused' : server.published ? 'on' : '';
     return [
       el('div', { className: 'ms-title' }, el('span', { className: 'ms-mark' }, el('img', { src: logoSrc(), alt: '' })), el('div', {}, el('h2', {}, server.name), el('span', {}, 'MCP server'))),
       el('p', { className: `ms-status ${state}` }, el('i'), server.paused ? 'Paused' : server.published ? 'Open to customers\' agents' : 'Not published yet'),
@@ -714,6 +714,7 @@
     item('Add a custom route', startCustom), item('Connect a customer\'s agent', connectAgent), item('Manage tools', () => openTools()), item('Server settings', () => go('info')),
     item('Attach a file', () => document.getElementById('docInput')?.click()));
   document.getElementById('commandForm').append(menu);
+  plus?.setAttribute('aria-label', 'More'); plus?.setAttribute('aria-haspopup', 'menu');
   const closeMenu = () => { menu.hidden = true; plus?.setAttribute('aria-expanded', 'false'); };
   plus?.addEventListener('click', event => {
     if (!building()) return;
