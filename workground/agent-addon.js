@@ -692,9 +692,9 @@
     if (picks.length && !more.services) more = { ...more, ticked: picks.filter(x => x.checked).map(x => x.value) };
     talkBox.querySelectorAll('.rc-pick').forEach(x => x.remove());
     turn('owner', text);
-    const waiting = turn('rose', ''); waiting.classList.add('rc-thinking'); waiting.replaceChildren(el('span', { role: 'status', 'aria-label': 'Rose is thinking' }, el('i'), el('i'), el('i'))); down();
-    try { const said = await api('talk', { message: text, ...more }); waiting.closest('.turn').remove(); offer(said, turn('rose', said.reply)); }
-    catch (error) { waiting.closest('.turn').remove(); turn('rose', `I could not answer just now: ${error.message}. Nothing was changed.`).append(el('div', { className: 'ra-choices' }, button('Try again', () => talk(text, more)))); }
+    const dots = turn('rose', ''); dots.classList.add('rc-thinking'); dots.replaceChildren(el('span', { role: 'status', 'aria-label': 'Rose is thinking' }, el('i'), el('i'), el('i'))); down();
+    try { const said = await api('talk', { message: text, ...more }); dots.closest('.turn').remove(); offer(said, turn('rose', said.reply)); }
+    catch (error) { dots.closest('.turn').remove(); turn('rose', `I could not answer just now: ${error.message}. Nothing was changed.`).append(el('div', { className: 'ra-choices' }, button('Try again', () => talk(text, more)))); }
     talking = false; down();
   }
   const files = () => typeof pendingDocuments !== 'undefined' && pendingDocuments.length > 0;
