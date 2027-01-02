@@ -35,7 +35,7 @@
   const building = () => document.querySelector('.section-tab.active:not(.ra-tab)')?.dataset.section === 'Appearance';
 
   // ---- state ----
-  let server = null, trouble = '', loaded = false, started = false, linked = '', command = '', busy = false;
+  let server = null, trouble = '', loaded = false, started = false, linked = '', busy = false;
   const nameOf = toolkit => window.toolMeta(toolkit).name || toolkit;
   const run = async (op, body) => {
     if (busy) return false;
@@ -78,13 +78,13 @@
   document.addEventListener('keydown', event => { if (event.key === 'Escape' && at !== 'chat') go('chat'); });
   let resume = false; // rules are waiting for a calendar
   let at = 'chat', draft = null, formError = '', saved = '', calendars = null, preview = null;
-  const go = to => { if (to !== 'info') deleting = false; at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); if (to === 'answers') loadInfo(); if (to === 'tools') { ending = ''; loadTools(); } drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
+  const go = to => { if (to === 'answers') return checkInfo(); if (to !== 'info') deleting = false; at = to; formError = ''; saved = ''; preview = null; if (to === 'booking') startBooking(); if (to === 'tools') { ending = ''; loadTools(); } drawSide(); if (server) drawHub(); if (to !== 'chat') side.scrollTop = 0; };
   const back = label => el('div', { className: 'wg2-head' }, el('h1', {}, label), el('button', { type: 'button', className: 'wg2-jobbar-back', 'aria-label': 'Close', onclick: () => go('chat') }, '×'));
   function drawSide() {
     drawer.hidden = at === 'chat';
     if (at === 'chat') return;
     if (!server) return side.replaceChildren(el('p', { className: 'wg2-jobs-lead', role: 'status' }, loaded ? trouble : 'Loading…'));
-    side.replaceChildren(...{ booking: bookingView, answers: answersView, tools: toolsView, info: infoView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
+    side.replaceChildren(...{ booking: bookingView, tools: toolsView, info: infoView, quote: quoteView, callback: callbackView }[at]().flat().filter(Boolean));
   }
   // ---- the server's address and how to share it; deleting it, after typing its name ----
   let deleting = false, confirmName = '';
@@ -125,40 +125,88 @@
   }
   const note = () => [formError && el('p', { className: 'gp-bad', role: 'alert' }, formError), saved && el('p', { className: 'wg2-saved', role: 'status' }, saved)];
   const act = work => async () => { if (busy) return; formError = ''; saved = ''; busy = true; try { saved = await work() || ''; } catch (error) { formError = error.message; } busy = false; drawSide(); if (server) drawHub(); };
-  // ---- what agents may say: everything known about the business, to check and approve ----
+  // ---- what agents may say: checked and approved in Rose's chat, not in a panel ----
+  // Rose shows what she found, the owner says it is right or changes it, she asks for each common thing still missing
+  // (one question at a time, each can be skipped), then one Publish. These turns stay on this page; nothing is saved
+  // until Publish.
   const SECTIONS = [['About'], ['Hours'], ['Address'], ['Phone'], ['Email'], ['Service area'], ['Services', 1], ['Prices', 1], ['How to book'], ['Good to know', 1], ['Never promise', 1]];
-  let info = null;
+  const ASKS = [['Hours', 'What are your hours?'], ['Address', 'What is your address?'], ['Phone', 'What phone number should agents give customers?'], ['Service area', 'What area do you serve?']];
+  let info = null, asked = '', skipped = new Set();
   async function loadInfo() {
     info = null;
     try { const got = await api('facts'); info = { ...got, rows: got.rows.map(r => ({ ...r })) }; } catch (error) { info = { rows: [], host: '', error: '', failed: error.message }; }
-    if (at === 'answers') { formError = info.failed || ''; drawSide(); }
   }
-  const approve = act(async () => {
-    server = await api('approve', { rows: info.rows.filter(r => r.text.trim()).map(({ label, text, source }) => ({ label, text, source })) });
+  const has = label => info.rows.some(r => r.label === label && r.text.trim());
+  const say_ = (bubble, text) => { bubble.querySelector('.bubble-text').textContent = text; };
+  function infoList(editing, only) {
+    const box = el('div', { className: `rc-info${editing ? ' editing' : ''}` });
+    const editRow = row => {
+      const t = el('textarea', { rows: 1, value: row.text, 'aria-label': row.label, placeholder: `Add ${row.label.toLowerCase()}` });
+      const fit = () => { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; };
+      t.oninput = () => { row.text = t.value; row.source = 'owner'; row.added = true; fit(); };
+      t.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); t.blur(); } };
+      requestAnimationFrame(fit);
+      return el('div', { className: 'rv-row' }, t, el('button', { type: 'button', 'aria-label': `Remove: ${row.text || row.label}`, title: 'Remove', onclick: () => { info.rows.splice(info.rows.indexOf(row), 1); draw(); } }, '×'));
+    };
+    const add = label => { info.rows.push({ label, text: '', source: 'owner', added: true }); draw(); [...box.querySelectorAll(`[data-label="${label}"] textarea`)].at(-1)?.focus(); };
+    const draw = () => box.replaceChildren(...SECTIONS.map(([label, many]) => {
+      const rows = info.rows.filter(r => r.label === label && (editing || (r.text.trim() && (!only || r.added))));
+      if (!rows.length && !editing) return null;
+      return el('div', { className: 'rc-info-row', 'data-label': label }, el('b', {}, label === 'Never promise' ? 'Never promise (private)' : label),
+        el('div', {}, editing ? rows.map(editRow) : rows.map(r => el('span', {}, r.text)), editing && (many || !rows.length) && el('button', { type: 'button', className: 'wg2-add', onclick: () => add(label) }, '+ Add')));
+    }).filter(Boolean));
+    draw();
+    return box;
+  }
+  async function checkInfo() {
+    if (talking) return;
+    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; skipped = new Set();
+    const bubble = turn('rose', 'Getting your info…'); down();
     await loadInfo();
-    return 'Approved. Customers\' agents can say this now.';
-  });
-  function factRow(row) {
-    const box = el('textarea', { rows: 1, value: row.text, 'aria-label': row.label, placeholder: 'Not found. Add it here' });
-    const fit = () => { box.style.height = 'auto'; box.style.height = `${box.scrollHeight}px`; };
-    box.oninput = () => { row.text = box.value; if (row.source !== 'owner') row.source = 'owner'; fit(); };
-    box.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); box.blur(); } };
-    requestAnimationFrame(fit);
-    return el('div', { className: `rv-row${row.text ? '' : ' none'}` }, box, row.isNew && el('em', {}, 'New'),
-      el('button', { type: 'button', 'aria-label': `Remove: ${row.text || row.label}`, title: 'Remove', onclick: () => { info.rows.splice(info.rows.indexOf(row), 1); drawSide(); } }, '×'));
+    if (info.failed) { say_(bubble, `I could not get your info: ${info.failed}`); bubble.append(el('div', { className: 'ra-choices' }, button('Try again', checkInfo))); return down(); }
+    const where = info.host ? ` on ${info.host}` : '';
+    say_(bubble, server.published ? 'This is what customers\' agents can say. Change anything that is wrong.' : info.rows.some(r => r.text.trim()) ? `Last step. Here is what I found${where}. Agents only say what you approve.` : `Last step. ${info.error ? 'I could not read your website, so' : 'I found nothing yet, so'} I will ask a few questions.`);
+    const choices = el('div', { className: 'ra-offer rc-check' }, info.rows.some(r => r.text.trim()) && infoList(false),
+      el('div', { className: 'ra-row' }, button('Looks right', () => { choices.remove(); turn('owner', 'Looks right.'); askNext(); }, true), button('Change something', () => editInfo(choices))));
+    bubble.append(choices); down();
   }
-  const answersView = () => {
-    const title = back(server.published ? 'What agents can say' : 'Check your info');
-    if (!info) return [title, el('p', { className: 'wg2-jobs-lead', role: 'status' }, server.website && !server.site?.readAt ? 'Reading your website…' : 'Getting your info…')];
-    if (info.failed) return [title, note(), el('div', { className: 'ra-row' }, button('Try again', () => { formError = ''; loadInfo(); drawSide(); }, true))];
-    // One empty line for each thing customers always ask, so a gap is easy to see and fill.
-    for (const [label] of SECTIONS) if (['Hours', 'Address', 'Phone', 'Service area'].includes(label) && !info.rows.some(r => r.label === label)) info.rows.push({ label, text: '', source: 'owner' });
-    const add = label => { const row = { label, text: '', source: 'owner' }; info.rows.push(row); drawSide(); [...side.querySelectorAll(`[data-label="${label}"] textarea`)].at(-1)?.focus(); };
-    return [title, el('p', { className: 'wg2-jobs-lead' }, `${info.host ? `Found on ${info.host}${info.rows.some(r => r.source === 'Rose') ? ' and in Rose' : ''}. ` : info.error ? 'Your website could not be read. ' : ''}Fix or remove anything that is wrong. Agents only say what you approve.`),
-      el('div', { className: 'rv' }, SECTIONS.map(([label, many]) => { const rows = info.rows.filter(r => r.label === label); return (rows.length || (many && label !== 'Never promise')) && el('section', { 'data-label': label }, el('h2', {}, label, label === 'Never promise' && el('small', {}, 'private')),
-        el('div', {}, rows.map(factRow), many && el('button', { type: 'button', className: 'wg2-add', onclick: () => add(label) }, '+ Add'))); })),
-      el('div', { className: 'wg2-actions' }, note(), el('div', { className: 'ra-row' }, button(server.published ? 'Approve changes' : 'Approve and publish', approve, true)))];
-  };
+  function editInfo(where) {
+    const box = el('div', { className: 'ra-offer rc-check' }, infoList(true), el('div', { className: 'ra-row' }, button('Done', () => { box.remove(); turn('owner', 'Done.'); askNext(); }, true)));
+    where.replaceWith(box); down();
+  }
+  function askNext() {
+    const next = ASKS.find(([label]) => !has(label) && !skipped.has(label));
+    if (!next) return ready();
+    asked = next[0];
+    turn('rose', next[1]).append(el('div', { className: 'ra-choices rc-check' }, button('Skip', () => answer('Skip'))));
+    down(); input.focus();
+  }
+  // The owner's typed reply to Rose's question, or Skip.
+  function answer(text) {
+    const label = asked;
+    asked = ''; clearOffers(); turn('owner', text);
+    if (text === 'Skip') skipped.add(label); else info.rows.push({ label, text, source: 'owner', added: true });
+    askNext();
+  }
+  function ready() {
+    const bubble = turn('rose', server.published ? 'Save these changes? Agents say the new info right away.' : 'That is everything. Publish, and customers\' agents can reach you.');
+    // Only what the owner added or changed here: the rest was shown in Rose's first message.
+    const box = el('div', { className: 'ra-offer rc-check' }, info.rows.some(r => r.added && r.text.trim()) && infoList(false, true));
+    const row = el('div', { className: 'ra-row' }, button(server.published ? 'Save changes' : 'Publish', async event => {
+      row.querySelectorAll('button').forEach(b => { b.disabled = true; });
+      try {
+        server = await api('approve', { rows: info.rows.filter(r => r.text.trim()).map(({ label, text, source }) => ({ label, text, source })) });
+        box.replaceChildren(el('small', { role: 'status' }, server.published ? 'Published. Customers\' agents can reach you now.' : 'Saved.'));
+        drawAll();
+      } catch (error) { row.querySelectorAll('button').forEach(b => { b.disabled = false; }); box.append(el('p', { className: 'gp-bad', role: 'alert' }, `Not saved: ${error.message}`)); }
+      event.target.blur(); down();
+    }, true), button('Change something', () => editInfoAgain(box)));
+    box.append(row); bubble.append(box); down();
+  }
+  function editInfoAgain(box) {
+    const again = el('div', { className: 'ra-offer rc-check' }, infoList(true), el('div', { className: 'ra-row' }, button('Done', () => { again.closest('.turn')?.remove(); ready(); }, true)));
+    box.replaceWith(again); down();
+  }
 
   // ---- tools: what is connected, and a search over everything that could be ----
   let book = null, ending = '', forBooking = false;
@@ -320,9 +368,8 @@
   const visitors = el('section', { className: 'ms-agents', 'aria-label': 'Customers\' agents' }), below = el('div', { className: 'ms-below' });
   const sheet = el('div', { className: 'gp-sheet' }, wires, el('div', { className: 'ms-grid' }, visitors, hub, cards), below), board = el('div', { className: 'ws gp', 'aria-label': 'MCP server' }, sheet);
   right.prepend(board);
-  const manage = button('Manage tools', () => openTools());
   const barEnd = el('div', { className: 'ms-bar-end' });
-  board.before(el('div', { className: 'ms-bar' }, manage, barEnd));
+  board.before(el('div', { className: 'ms-bar' }, barEnd));
 
   const waitingRequests = () => server.requests.filter(r => r.state === 'waiting_on_business');
   // A price typed but not sent yet survives the page refreshing itself.
@@ -375,7 +422,7 @@
   function maybeView() {
     const list = possible();
     return list.length ? [el('section', { className: 'ms-maybe', 'aria-label': 'Possible routes' }, el('h3', {}, 'Possible routes'),
-      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return go('answers'); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
+      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return checkInfo(); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
   }
   // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
   function siteLine() {
@@ -397,20 +444,24 @@
       el('button', { type: 'button', className: `ms-addr${at === 'info' ? ' open' : ''}`, onclick: () => go('info') }, el('small', {}, 'MCP address'), el('span', {}, server.endpoint.replace(/^https:\/\//, '')), el('b', { 'aria-hidden': 'true' }, '›')),
       el('h3', {}, list.length ? 'Routes' : 'No routes yet'),
       list.length ? el('ul', { className: 'ms-doors' }, list.map(door)) : el('p', { className: 'ms-hint' }, 'Pick a possible route, or tell Rose.'),
-      list.length && !server.published ? el('button', { type: 'button', className: 'ms-last', onclick: () => go('answers') }, el('span', {}, 'Last step: check your info and go live'), el('b', { 'aria-hidden': 'true' }, '›')) : null,
       trouble && el('p', { className: 'gp-bad', role: 'alert' }, trouble),
     ].filter(Boolean);
   }
   const connectAgent = async () => {
+    if (talking || !server) return;
+    go('chat'); await loadChat(); openChat(); clearOffers();
+    const bubble = turn('rose', 'Making a key for a customer\'s agent…'); down();
     const slug = server.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'my-business';
-    try { command = `claude mcp add --transport http ${slug} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Customer\'s agent' })).key}"`; } catch (error) { trouble = error.message; drawHub(); return; }
-    await load();
+    let command;
+    try { command = `claude mcp add --transport http ${slug} ${server.endpoint} --header "Authorization: Bearer ${(await api('key', { name: 'Customer\'s agent' })).key}"`; } catch (error) { say_(bubble, `I could not make a key: ${error.message}`); return down(); }
+    say_(bubble, server.published ? 'Paste this into Claude Code to try it as a customer\'s agent. The key is shown once, so copy it now.' : 'Paste this into Claude Code to try it as a customer\'s agent once you publish. The key is shown once, so copy it now.');
+    bubble.append(el('div', { className: 'ra-offer rc-key' }, el('code', {}, command), el('div', { className: 'ra-row' }, button('Copy', event => { navigator.clipboard.writeText(command).then(() => { event.target.textContent = 'Copied'; }, () => { event.target.textContent = 'Select and copy it'; }); }, true))));
+    down(); await load();
   };
-  const barView = () => [button('Server settings', () => go('info')), button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused })), button('Connect a customer\'s agent', connectAgent, true)];
+  const barView = () => [button(server.paused ? 'Resume' : 'Pause all', () => then('pause', { paused: !server.paused }))];
   function belowView() {
     const waiting = server.booking.bookings.filter(b => b.state === 'waiting'), coming = server.booking.bookings.filter(b => b.state === 'confirmed' && b.end > Date.now()).sort((a, b) => a.start - b.start), unsure = server.booking.bookings.filter(b => ['confirming', 'cancelling'].includes(b.state)), asks = waitingRequests();
     return [
-      command && el('section', { className: 'ms-key' }, el('h3', {}, 'Try it as a customer\'s agent'), el('p', {}, 'Paste into Claude Code. The key is shown once: copy it now.'), el('code', {}, command), el('div', { className: 'ra-row' }, button('Copy', () => navigator.clipboard.writeText(command), true), button('Done', () => { command = ''; drawHub(); }))),
       (waiting.length || asks.length) ? el('section', { className: 'ms-panel ms-waiting', 'aria-label': 'Waiting for you' }, el('h3', {}, 'Waiting for you', el('b', {}, String(waiting.length + asks.length))), el('div', { className: 'ms-asks' },
         waiting.map(b => el('article', { className: 'ms-ask' }, el('p', { className: 'ms-ask-kind' }, 'Booking'), el('p', { className: 'ms-ask-title' }, `${b.service}: ${when(b)}`), el('ul', { className: 'ms-args' }, el('li', {}, el('b', {}, 'for'), ` ${b.contact.name}, ${b.contact.email || b.contact.phone}`), b.notes && el('li', {}, el('b', {}, 'notes'), ` ${b.notes}`)),
           el('div', { className: 'ra-row' }, button('Book it', () => run('answerbooking', { booking: b.id, approve: true }), true), button('Say no', () => run('answerbooking', { booking: b.id, approve: false }))))), asks.map(requestCard))) : null,
@@ -519,9 +570,9 @@
     if (said.open === 'agent') return [button('Connect a customer\'s agent', connectAgent, true)];
     const a = ACTIONS.find(x => x.id === said.open), done = 'Built. It is on the map.';
     // Agents cannot reach anything until the owner has approved their info, so that is offered as the last step.
-    const built = () => [el('small', { role: 'status' }, done), !server.published && el('p', { className: 'ra-last' }, 'Last step: check your info, so agents can reach you.'), !server.published && button('Review your info', () => go('answers'), true)].filter(Boolean);
+    const built = () => { if (!server.published) setTimeout(checkInfo); return [el('small', { role: 'status' }, done)]; };
     if (a.on() && !said.booking) return [button(`Open "${a.title}"`, () => go(a.id))];
-    if (a.id === 'answers') return [button('Review your info', () => go('answers'), true)];
+    if (a.id === 'answers') return [button('Check my info', checkInfo, true)];
     if (a.id !== 'booking') return [doIt('Build it', () => saveRules({ [a.id]: true }), built)];
     const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
     if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
@@ -551,7 +602,7 @@
     const finish = text => box.replaceChildren(...(typeof text === 'function' ? text() : [el('small', { role: 'status' }, text)]));
     const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
     if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
-    else if (said.step === 'publish') row.append(button('Review your info', () => go('answers'), true));
+    else if (said.step === 'publish') row.append(button('Check my info', checkInfo, true));
     else if (said.connect) row.append(button('Connect a calendar', () => openTools('calendar', true), true));
     else if (said.open) row.append(...buildButtons(said, doIt));
     if (row.childElementCount) {
@@ -564,8 +615,10 @@
   }
   let talking = false, chatReady = false;
   const down = () => { talkBox.scrollTop = talkBox.scrollHeight; };
+  const openChat = () => { chatReady = true; if (talkBox.classList.contains('rc-empty') || !talkBox.childElementCount) { talkBox.classList.remove('rc-empty'); talkBox.replaceChildren(newChat()); } };
+  const clearOffers = () => talkBox.querySelectorAll('.ra-choices, .ra-offer:not(.rc-pick):not(.rc-key):has(button)').forEach(x => x.remove());
   const turn = (role, text) => { const bubble = el('div', { className: 'bubble' }, el('span', { className: 'bubble-text' }, text)); talkBox.append(el('div', { className: `turn ${role === 'owner' ? 'user' : 'assistant'}` }, el('span', { className: 'role' }, role === 'owner' ? 'You' : 'Rose'), bubble)); return bubble; };
-  const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
+  const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; asked = ''; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
   function drawChat(turns) {
     talkBox.replaceChildren(); talkBox.classList.toggle('rc-empty', !turns.length);
     if (!turns.length) return talkBox.append(el('div', { className: 'empty' }, el('h1', {}, ASK), el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?')))));
@@ -580,8 +633,8 @@
   async function talk(text, more = {}) {
     if (talking) return;
     talking = true; chatReady = true;
-    if (talkBox.classList.contains('rc-empty') || !talkBox.childElementCount) { talkBox.classList.remove('rc-empty'); talkBox.replaceChildren(newChat()); }
-    talkBox.querySelectorAll('.ra-choices, .ra-offer:not(.rc-pick):has(button)').forEach(x => x.remove()); // options from an earlier reply are out of date
+    asked = ''; openChat();
+    clearOffers(); // options from an earlier reply are out of date
     const picks = [...talkBox.querySelectorAll('.rc-picks input')];
     if (picks.length && !more.services) more = { ...more, ticked: picks.filter(x => x.checked).map(x => x.value) };
     talkBox.querySelectorAll('.rc-pick').forEach(x => x.remove());
@@ -601,8 +654,12 @@
     if (!text || talking) return;
     document.body.classList.remove('rc-files');
     input.value = ''; input.style.height = 'auto';
+    if (asked) return answer(text);
     talk(text);
   }, true);
+  // What used to be buttons above the map: ask Rose, or press one of these.
+  document.querySelector('#commandForm > .composer').before(el('div', { className: 'rc-starters', 'aria-label': 'Ask Rose to' },
+    button('Connect a customer\'s agent', connectAgent), button('Manage tools', () => openTools()), button('Server settings', () => go('info'))));
   const builder = window.runRoseLlm;
   // Nothing else in the old page may start its own builder here.
   if (typeof builder === 'function') window.runRoseLlm = async (text, options = {}) => (options.approvedPlan || files() ? builder(text, options) : '');
