@@ -138,6 +138,8 @@
   }
   const has = label => info.rows.some(r => r.label === label && r.text.trim());
   const say_ = (bubble, text) => { bubble.querySelector('.bubble-text').textContent = text; };
+  // Long lines read as several points: split them at sentence ends (display only; the saved text is unchanged).
+  const points = text => text.length < 110 ? [text] : text.split(/(?<=[.!?])\s+(?=[A-Z0-9])/).map(t => t.trim()).filter(Boolean);
   function infoList(editing, only) {
     const box = el('div', { className: `rc-info${editing ? ' editing' : ''}` });
     const editRow = row => {
@@ -153,7 +155,7 @@
       const rows = info.rows.filter(r => r.label === label && (editing || (r.text.trim() && (!only || r.added))));
       if (!rows.length && !editing) return null;
       return el('div', { className: 'rc-info-row', 'data-label': label }, el('b', {}, label === 'Never promise' ? 'Never promise (private)' : label),
-        el('div', {}, editing ? rows.map(editRow) : rows.map(r => el('span', {}, r.text)), editing && (many || !rows.length) && el('button', { type: 'button', className: 'wg2-add', onclick: () => add(label) }, '+ Add')));
+        el('div', {}, editing ? rows.map(editRow) : many ? el('ul', {}, rows.flatMap(r => points(r.text)).map(t => el('li', {}, t))) : rows.map(r => el('span', {}, r.text)), editing && (many || !rows.length) && el('button', { type: 'button', className: 'wg2-add', onclick: () => add(label) }, '+ Add')));
     }).filter(Boolean));
     draw();
     return box;
