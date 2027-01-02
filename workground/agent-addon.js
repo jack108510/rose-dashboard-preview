@@ -377,7 +377,7 @@
   });
   function bookingView() {
     const lead = el('p', { className: 'wg2-jobs-lead' }, 'Agents only see open times, never your events. They can only cancel bookings they made.');
-    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Connect a calendar', () => openTools('', true), true)), note()];
+    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Set it up in the chat', bookingChat, true)), note()];
     startBooking();
     const list = Array.isArray(calendars) ? calendars : [];
     const pick = el('select', {}, el('option', { value: '' }, calendars === 'loading' ? 'Loading your calendars…' : 'Pick a calendar'), [...list, ...(draft.calendarId && !list.some(c => c.id === draft.calendarId) ? [{ id: draft.calendarId, name: draft.calendarName || 'Saved calendar' }] : [])].map(c => el('option', { value: c.id }, c.name)));
@@ -480,7 +480,7 @@
   function maybeView() {
     const list = possible();
     return list.length ? [el('section', { className: 'ms-maybe', 'aria-label': 'Possible routes' }, el('h3', {}, 'Possible routes'),
-      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return checkInfo(); if (m.id === 'other') return startCustom(); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
+      ...list.map(m => el('button', { type: 'button', className: 'ms-ghost', 'data-maybe': m.title, onclick: () => { if (m.id === 'answers') return checkInfo(); if (m.id === 'other') return startCustom(); if (m.id === 'booking') return bookingChat(); go('chat'); say(m.text); } }, icon(m.id), el('span', {}, el('strong', {}, m.title), el('small', {}, m.line)), el('b', { 'aria-hidden': 'true' }, '+'))))] : [];
   }
   // What Rose knows the business from. Pressing it reads the website again (the server allows once a minute).
   function siteLine() {
@@ -566,6 +566,7 @@
     if (at === 'tools' && server) drawTools();
     // The calendar the rules were waiting for is here: carry on where they left off.
     if (resume && server?.apps.includes('googlecalendar')) { resume = false; go('booking'); }
+    if (calChat && server?.apps.includes('googlecalendar')) { calChat = false; waitingFor = ''; readCalendar(); }
     // A form someone is filling in is never redrawn under them.
     if (!drawn || (at === 'booking' && !(side.contains(document.activeElement) && document.activeElement.matches('input,select')))) drawSide();
     drawn = Boolean(server);
@@ -624,6 +625,134 @@
       r.noticeHours === undefined ? null : row('Notice', r.noticeHours ? `At least ${r.noticeHours % 24 ? `${r.noticeHours} ${r.noticeHours === 1 ? 'hour' : 'hours'}` : `${r.noticeHours / 24} ${r.noticeHours === 24 ? 'day' : 'days'}`}` : 'None needed'), r.daysAhead === undefined ? null : row('How far ahead', `Up to ${r.daysAhead} ${r.daysAhead === 1 ? 'day' : 'days'}`),
       r.gapMinutes === undefined ? null : row('Between bookings', r.gapMinutes ? length(r.gapMinutes) : 'No gap'), r.perDay ? row('Most in a day', String(r.perDay)) : null, r.approval === undefined ? null : row('Approval', r.approval === 'ask' ? 'You OK each one' : 'Straight into your calendar'));
   }
+  // Booking is set up here in the chat, one step at a time: connect the calendar, Rose reads it and suggests hours,
+  // then services, limits, and Build it. The Book a time panel is only for changing it later.
+  let calChat = false, bk = null;
+  async function bookingChat() {
+    if (talking || !server) return;
+    go('chat'); await loadChat(); openChat(); clearOffers(); asked = ''; waiting = null;
+    turn('owner', 'Set up booking.');
+    if (server.apps.includes('googlecalendar')) return readCalendar();
+    if (server.toolsShared) return rose('This server still uses your Rose account\'s tools. Give it its own connections first.', el('div', { className: 'ra-choices' }, button('Open Manage tools', () => openTools('', true), true)));
+    const bubble = rose('First, connect the calendar bookings go in. Customers\' agents only ever see open times, never what is in it.');
+    bubble.append(await calPicker()); down();
+  }
+  async function calPicker() {
+    if (!book) await loadTools();
+    const list = el('div', { className: 'tl rc-cals' }), search = el('input', { type: 'search', placeholder: 'Search tools', 'aria-label': 'Search tools', autocomplete: 'off' });
+    const row = ([slug, name, easy]) => {
+      const ok = slug === 'googlecalendar' && easy;
+      return el('div', { className: `tl-row${ok ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), el('small', {}, ok ? 'Works with booking' : 'Not for booking yet')), ok && button('Connect', event => signIn(event.currentTarget, slug, name), true));
+    };
+    const draw = () => {
+      const q = search.value.trim().toLowerCase(), all = book?.all ?? [];
+      if (book?.error || !all.length) return list.replaceChildren(el('p', { className: 'tl-none' }, book?.error || 'No tools can be connected here right now.'));
+      const hits = q ? all.filter(([, n, , about]) => n.toLowerCase().includes(q) || (q.length > 3 && String(about).toLowerCase().includes(q))).slice(0, 8) : CALENDARS.map(s => all.find(t => t[0] === s)).filter(Boolean);
+      list.replaceChildren(...[!q && el('p', { className: 'tl-sub' }, 'Popular calendars'), ...(hits.length ? hits.map(row) : [el('p', { className: 'tl-none' }, `No tool called "${search.value.trim()}".`)])].filter(Boolean));
+    };
+    search.oninput = draw; draw();
+    return el('div', { className: 'ra-offer rc-form' }, search, list);
+  }
+  async function signIn(btn, slug, name) {
+    // The sign-in page opens in a new tab, opened now while the click still counts, so it is not blocked.
+    const tab = window.open('', '_blank'); if (tab) tab.opener = null;
+    btn.disabled = true;
+    try {
+      const way = (await api('toolways', { toolkit: slug })).ways.find(w => w.oauth);
+      if (!way) throw new Error(`${name} cannot be signed in to here`);
+      const out = await api('connect', { toolkit: slug, mode: way.mode, values: {} });
+      calChat = true;
+      if (out.url) {
+        if (tab) tab.location.href = out.url; else window.open(out.url, '_blank', 'noopener');
+        watchSignIn(slug); btn.closest('.ra-offer')?.remove();
+        rose(`Finish signing in to ${name} in the new tab. I carry on here once it is connected.`, el('div', { className: 'ra-choices' }, button('Check again', () => load())));
+        return;
+      }
+      tab?.close(); server = out; drawAll();
+    } catch (error) { tab?.close(); btn.disabled = false; rose(`${name} did not connect: ${error.message}`); }
+  }
+  async function readCalendar() {
+    const bubble = rose('Reading your calendar…');
+    let g;
+    try { g = await api('bookingguess'); } catch (error) { say_(bubble, `I could not read your calendar: ${error.message}`); bubble.append(el('div', { className: 'ra-choices' }, button('Try again', readCalendar))); return down(); }
+    if (!g.calendars?.length) { say_(bubble, 'Your Google account has no calendar Rose can add bookings to.'); return down(); }
+    if (!info) await loadInfo();
+    const known = [...new Set((info?.rows ?? []).filter(r => r.label === 'Services' && r.text.trim() && r.text.length <= 80).map(r => r.text.trim()))];
+    bk = { ...blank(), ...structuredClone(server.booking.rules ?? {}), calendarId: g.calendarId, calendarName: g.calendarName, timezone: g.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, hours: g.hours ?? server.booking.rules?.hours ?? {}, known };
+    say_(bubble, g.hours ? `I read ${g.calendarName}. Over the last 4 weeks you were usually busy at these times, so I think these are your hours. I only looked at the times, not what your events are.` : `I read ${g.calendarName}, but it did not show a clear pattern. Tick the days you take bookings.`);
+    bubble.append(hoursStep(g)); down();
+  }
+  const bad = (box, text) => { box.querySelector('.gp-bad')?.remove(); box.querySelector('.ra-row').before(el('p', { className: 'gp-bad', role: 'alert' }, text)); };
+  const hoursText = hours => Object.entries(hours).map(([d, h]) => `${DAY[d]} ${clock(h.from)} to ${clock(h.to)}`).join(', ');
+  function hoursStep(g) {
+    const cal = g.calendars.length > 1 && el('select', { 'aria-label': 'Calendar bookings go in', onchange: event => { const c = g.calendars.find(x => x.id === event.target.value); bk.calendarId = c.id; bk.calendarName = c.name; if (c.timezone) { bk.timezone = c.timezone; zone.textContent = c.timezone; } } },
+      ...g.calendars.map(c => el('option', { value: c.id, selected: c.id === bk.calendarId }, c.name)));
+    const zone = el('b', {}, bk.timezone);
+    const rows = Object.keys(DAY).map(d => {
+      const h = bk.hours[d], on = el('input', { type: 'checkbox', checked: Boolean(h), 'aria-label': DAY[d] });
+      const from = el('input', { type: 'time', value: h?.from ?? '09:00', step: 900, 'aria-label': `${DAY[d]} from` }), to = el('input', { type: 'time', value: h?.to ?? '17:00', step: 900, 'aria-label': `${DAY[d]} to` });
+      return { d, on, from, to, node: el('div', { className: 'rc-day' }, el('label', {}, on, el('span', {}, DAY[d])), from, el('i', {}, 'to'), to) };
+    });
+    const box = el('div', { className: 'ra-offer rc-form' }, cal && el('label', { className: 'rc-line' }, el('span', {}, 'Calendar'), cal), el('p', { className: 'rc-line' }, el('span', {}, 'Time zone'), zone),
+      el('div', { className: 'rc-days' }, rows.map(r => r.node)),
+      el('div', { className: 'ra-row' }, button('These are my hours', () => {
+        const hours = {};
+        for (const r of rows) if (r.on.checked) { if (!(r.from.value && r.to.value && r.from.value < r.to.value)) return bad(box, `${DAY[r.d]}: the start must be before the end.`); hours[r.d] = { from: r.from.value, to: r.to.value }; }
+        if (!Object.keys(hours).length) return bad(box, 'Tick at least one day.');
+        bk.hours = hours; box.remove(); turn('owner', hoursText(hours)); servicesStep();
+      }, true)));
+    return box;
+  }
+  function servicesStep() {
+    const rows = el('div', { className: 'rc-svc' });
+    const row = (name, on, minutes = '') => {
+      const tick = el('input', { type: 'checkbox', checked: on, 'aria-label': name }), mins = el('input', { type: 'number', min: 5, max: 720, step: 5, value: minutes, placeholder: '60', 'aria-label': `Minutes for ${name}` });
+      const r = el('div', { className: 'rc-svc-row' }, el('label', {}, tick, el('span', {}, name)), mins, el('small', {}, 'min')); r.v = { name, tick, mins }; return r;
+    };
+    const had = new Map((bk.services ?? []).filter(s => s.name).map(s => [s.name, s.minutes]));
+    rows.append(...[...new Set([...had.keys(), ...bk.known])].map(n => row(n, true, had.get(n) ?? '')));
+    const more = el('input', { type: 'text', maxLength: 80, placeholder: 'Add something else', 'aria-label': 'Add something customers can book' });
+    const add = () => { const name = more.value.trim(); if (!name) return more.focus(); if (![...rows.children].some(r => r.v.name.toLowerCase() === name.toLowerCase())) rows.append(row(name, true)); more.value = ''; rows.lastChild.querySelector('input[type=number]').focus(); };
+    more.onkeydown = event => { if (event.key === 'Enter') { event.preventDefault(); add(); } };
+    const box = el('div', { className: 'ra-offer rc-form' }, rows, el('div', { className: 'rc-add' }, more, button('Add', add)),
+      el('div', { className: 'ra-row' }, button('Next', () => {
+        const picked = [...rows.children].map(r => r.v).filter(v => v.tick.checked);
+        if (!picked.length) return bad(box, 'Tick or add at least one thing customers can book.');
+        const missing = picked.find(v => !(Number(v.mins.value) >= 5 && Number(v.mins.value) <= 720));
+        if (missing) { missing.mins.focus(); return bad(box, `How many minutes does "${missing.name}" take? From 5 to 720.`); }
+        bk.services = picked.map(v => ({ name: v.name, minutes: Number(v.mins.value) }));
+        box.remove(); turn('owner', bk.services.map(s => `${s.name}, ${length(s.minutes)}`).join('; ')); limitsStep();
+      }, true)));
+    rose(bk.known.length ? 'What can customers book, and how long does each take? These are the services from your info.' : 'What can customers book, and how long does each take?', box);
+  }
+  function limitsStep() {
+    const num = (label, value, min, max, unit) => { const i = el('input', { type: 'number', min, max, value, 'aria-label': label }); return [i, el('label', { className: 'rc-line' }, el('span', {}, label), i, el('small', {}, unit))]; };
+    const pre = (v, d) => (v === '' || v === undefined || v === null ? d : v);
+    const [notice, a] = num('Notice you need', pre(bk.noticeHours, 24), 0, 720, 'hours');
+    const [ahead, b] = num('Book up to', pre(bk.daysAhead, 30), 1, 80, 'days ahead');
+    const [gap, c] = num('Gap between bookings', pre(bk.gapMinutes, 15), 0, 240, 'minutes');
+    const [per, d] = num('Most in a day', pre(bk.perDay, ''), 1, 200, 'optional');
+    let approval = bk.approval || 'ask';
+    const pick = (value, text) => { const x = button(text, () => { approval = value; group.querySelectorAll('button').forEach(y => y.setAttribute('aria-pressed', String(y === x))); }); x.setAttribute('aria-pressed', String(value === approval)); return x; };
+    const group = el('div', { className: 'tl-ways', role: 'group', 'aria-label': 'New bookings' }, pick('ask', 'Wait for my OK'), pick('auto', 'Straight into my calendar'));
+    const box = el('div', { className: 'ra-offer rc-form' }, a, b, c, d, el('p', { className: 'rc-line' }, el('span', {}, 'New bookings')), group,
+      el('div', { className: 'ra-row' }, button('Next', () => {
+        Object.assign(bk, { noticeHours: notice.value === '' ? '' : Number(notice.value), daysAhead: ahead.value === '' ? '' : Number(ahead.value), gapMinutes: gap.value === '' ? '' : Number(gap.value), perDay: per.value === '' ? '' : Number(per.value), approval });
+        box.remove(); turn('owner', 'Those limits are right.'); finishStep();
+      }, true)));
+    rose('Last, a few limits. I filled in common choices. Change any of them.', box);
+  }
+  function finishStep() {
+    const { known, ...rules } = bk;
+    const box = el('div', { className: 'ra-offer' }, rulesView(rules), el('div', { className: 'ra-row' },
+      button('Build it', async event => {
+        event.currentTarget.disabled = true;
+        try { await api('savebooking', { rules: { ...rules, on: true } }); bk = null; await load(); box.replaceChildren(el('small', { role: 'status' }, 'Built. It is on the map.')); if (!server.published) setTimeout(checkInfo); }
+        catch (error) { event.target.disabled = false; bad(box, `Not built: ${error.message}`); }
+      }, true),
+      button('Start again', () => { box.closest('.turn')?.remove(); bookingChat(); })));
+    rose(`Here is booking, into ${rules.calendarName || 'your calendar'}. Customers' agents can find an open time, hold it and book it inside these rules.`, box);
+  }
   function buildButtons(said, doIt) {
     if (said.open === 'settings') return [button('Open Server settings', () => go('info'), true)];
     if (said.open === 'tools') return [button('Open Manage tools', () => openTools(), true)];
@@ -635,9 +764,9 @@
     if (a.id === 'answers') return [button('Check my info', checkInfo, true)];
     if (a.id !== 'booking') return [doIt('Build it', () => saveRules({ [a.id]: true }), built)];
     const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
-    if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
+    if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', bookingChat, true)];
     // Without a calendar yet, connect it first. The rules wait in the drawer.
-    if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', () => { draft = rules; resume = true; openTools('', true); }, true)];
+    if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', bookingChat, true)];
     return [button('Build it', async event => {
       event.target.disabled = true;
       try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; await load(); event.target.replaceWith(el('div', {}, built())); }
@@ -663,7 +792,7 @@
     const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
     if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
     else if (said.step === 'publish') row.append(button('Check my info', checkInfo, true));
-    else if (said.connect) row.append(button('Connect a calendar', () => openTools('', true), true));
+    else if (said.connect) row.append(button('Connect a calendar', bookingChat, true));
     else if (said.open) row.append(...buildButtons(said, doIt));
     if (row.childElementCount) {
       if (said.change) box.append(el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`))));
