@@ -319,6 +319,7 @@
       el('div', { className: 'ra-row' }, button('Use separate connections', act(async () => { const out = await api('separate'); server = out; moving = false; return out.lost?.length ? `This server has its own connections now. Connect what it needs below.` : 'This server has its own connections now.'; }), true),
         button('Cancel', () => { moving = false; drawSide(); })));
   }
+  const CALENDARS = ['googlecalendar', 'outlook', 'calendly', 'cal', 'zoho_calendar', 'acuity_scheduling'];
   const openTools = (query = '', booking = false) => { finder.value = query; forBooking = booking; go('tools'); if (!query) finder.focus(); };
   async function loadTools() { try { book = await api('tools'); } catch (error) { book = { all: [], error: error.message }; } if (at === 'tools') drawTools(); }
   function drawTools() {
@@ -335,12 +336,18 @@
     const q = finder.value.trim().toLowerCase(), rank = ([, name, , about]) => { const n = name.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(` ${q}`) ? 2 : n.includes(q) ? 3 : q.length > 3 && about.includes(q) ? 4 : 9; };
     const hits = book.all.filter(t => !mine.includes(t[0])).map((t, i) => ({ t, i, r: q ? rank(t) : 0 })).filter(h => h.r < 9 && (q || h.t[2])).sort((a, b) => b.t[2] - a.t[2] || a.r - b.r || a.i - b.i).slice(0, q ? 30 : 12);
     if (server.toolsShared) return foundBox.replaceChildren(sharedBox());
-    foundBox.replaceChildren(...(hits.length ? hits.map(({ t: [slug, name, easy] }) => asking?.slug === slug ? askRow() : waitingFor === slug ? el('div', { className: 'tl-row asking', 'data-tool': slug }, el('p', { role: 'status' }, `Finish signing in to ${name} in the new tab. It shows here once it is connected.`), el('div', { className: 'ra-row' }, button('Check again', () => load()), button('Stop waiting', () => { waitingFor = ''; drawTools(); }))) : el('div', { className: `tl-row${easy ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), !easy && el('small', {}, 'Not available yet')),
-      easy && button('Connect', () => connectTool(slug, name)))) : [el('p', { className: 'tl-none' }, `No tool called "${finder.value.trim()}".`)]));
+    const row = ([slug, name, easy], sub = '') => asking?.slug === slug ? askRow() : waitingFor === slug ? el('div', { className: 'tl-row asking', 'data-tool': slug }, el('p', { role: 'status' }, `Finish signing in to ${name} in the new tab. It shows here once it is connected.`), el('div', { className: 'ra-row' }, button('Check again', () => load()), button('Stop waiting', () => { waitingFor = ''; drawTools(); }))) : el('div', { className: `tl-row${easy ? '' : ' off'}`, 'data-tool': slug }, toolLogoOf(slug, name), el('span', {}, el('strong', {}, name), (!easy || sub) && el('small', {}, easy ? sub : 'Not available yet')),
+      easy && button('Connect', () => connectTool(slug, name)));
+    // Setting up booking: the popular calendars first. Only ones this server can really connect are shown.
+    if (forBooking && !q) {
+      const cals = CALENDARS.map(slug => book.all.find(t => t[0] === slug)).filter(t => t && !mine.includes(t[0]));
+      if (cals.length) return foundBox.replaceChildren(el('p', { className: 'tl-sub' }, 'Popular calendars'), ...cals.map(t => row(t, t[0] === 'googlecalendar' ? 'Works with Book a time' : 'Book a time uses Google Calendar for now')), el('p', { className: 'tl-sub' }, 'Or search above for any other tool.'));
+    }
+    foundBox.replaceChildren(...(hits.length ? hits.map(({ t }) => row(t)) : [el('p', { className: 'tl-none' }, book.all.length ? `No tool called "${finder.value.trim()}".` : 'No tools can be connected here right now.')]));
   }
   finder.addEventListener('input', () => drawTools());
   const toolsView = () => { drawTools(); return [back('Manage tools'), el('h2', { className: 'tl-h' }, 'Connected'), mineBox, note(), el('h2', { className: 'tl-h' }, 'Add a tool'),
-    forBooking && el('p', { className: 'tl-tip' }, 'Booking works with Google Calendar today.'), !server.toolsShared && finder, foundBox]; };
+    !server.toolsShared && finder, foundBox]; };
   const quoteView = () => {
     const max = el('input', { type: 'number', min: 0, value: server.maxAmount, id: 'q-max' });
     return [back('Ask for a quote'), el('p', { className: 'wg2-jobs-lead' }, 'You send the price. The customer has to agree before it counts.'),
@@ -370,7 +377,7 @@
   });
   function bookingView() {
     const lead = el('p', { className: 'wg2-jobs-lead' }, 'Agents only see open times, never your events. They can only cancel bookings they made.');
-    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Connect a calendar', () => openTools('calendar', true), true)), note()];
+    if (!server.apps.includes('googlecalendar')) return [back('Book a time'), lead, el('div', { className: 'ra-row' }, button('Connect a calendar', () => openTools('', true), true)), note()];
     startBooking();
     const list = Array.isArray(calendars) ? calendars : [];
     const pick = el('select', {}, el('option', { value: '' }, calendars === 'loading' ? 'Loading your calendars…' : 'Pick a calendar'), [...list, ...(draft.calendarId && !list.some(c => c.id === draft.calendarId) ? [{ id: draft.calendarId, name: draft.calendarName || 'Saved calendar' }] : [])].map(c => el('option', { value: c.id }, c.name)));
@@ -532,7 +539,7 @@
     if (on.has('answers')) out.push(el('section', { className: 'ms-app', 'data-for': 'answers' }, el('header', {}, icon('answers'), el('div', {}, el('h3', {}, 'Your approved info'), el('span', {}, `${server.facts} things agents can say`)))));
     if (on.has('booking')) {
       const there = server.apps.includes('googlecalendar'), live = !server.paused && there;
-      if (!there) out.push(el('section', { className: 'ms-app', 'data-for': 'booking' }, el('header', {}, icon('booking'), el('div', {}, el('h3', {}, 'No calendar connected'), el('span', {}, 'Booking is stopped until you connect it')), button('Connect', () => openTools('calendar', true)))));
+      if (!there) out.push(el('section', { className: 'ms-app', 'data-for': 'booking' }, el('header', {}, icon('booking'), el('div', {}, el('h3', {}, 'No calendar connected'), el('span', {}, 'Booking is stopped until you connect it')), button('Connect', () => openTools('', true)))));
       else       out.push(el('section', { className: `ms-app${live ? ' live' : ''}`, 'data-for': 'booking', 'data-app': 'googlecalendar', 'aria-label': nameOf('googlecalendar') },
         el('header', {}, toolLogo('googlecalendar'), el('div', {}, el('h3', {}, nameOf('googlecalendar')), el('span', {}, server.booking.rules.calendarName || 'Your calendar'))),
         el('div', { className: 'ms-two' },
@@ -630,7 +637,7 @@
     const rules = { ...blank(), ...structuredClone(server.booking.rules ?? {}), ...structuredClone(said.booking ?? {}) };
     if (!said.booking && !server.booking.rules?.calendarId) return [button('Set it up', () => go('booking'), true)];
     // Without a calendar yet, connect it first. The rules wait in the drawer.
-    if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', () => { draft = rules; resume = true; openTools('calendar', true); }, true)];
+    if (!server.apps.includes('googlecalendar')) return [button('Connect a calendar', () => { draft = rules; resume = true; openTools('', true); }, true)];
     return [button('Build it', async event => {
       event.target.disabled = true;
       try { await api('savebooking', { rules: { ...rules, on: true } }); draft = null; await load(); event.target.replaceWith(el('div', {}, built())); }
@@ -656,7 +663,7 @@
     const doIt = (label, work, done) => button(label, async () => { box.querySelectorAll('button').forEach(b => { b.disabled = true; }); try { await work(); finish(done); } catch (error) { finish(`Not done: ${error.message}`); } }, true);
     if (said.change) row.append(doIt('Apply', () => saveRules(said.change), 'Done. It is in effect now.'));
     else if (said.step === 'publish') row.append(button('Check my info', checkInfo, true));
-    else if (said.connect) row.append(button('Connect a calendar', () => openTools('calendar', true), true));
+    else if (said.connect) row.append(button('Connect a calendar', () => openTools('', true), true));
     else if (said.open) row.append(...buildButtons(said, doIt));
     if (row.childElementCount) {
       if (said.change) box.append(el('ul', {}, Object.entries(said.change).map(([k, v]) => el('li', {}, `${LABEL[k]}: ${shown(k, v)}`))));
