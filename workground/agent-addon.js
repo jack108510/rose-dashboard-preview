@@ -671,7 +671,7 @@
   const newChat = () => el('button', { type: 'button', className: 'rc-new', onclick: async () => { if (talking) return; asked = ''; waiting = null; try { await api('clearchat'); drawChat([]); input.focus(); } catch (error) { turn('rose', `I could not start over: ${error.message}`); } } }, 'Start over');
   function drawChat(turns) {
     talkBox.replaceChildren(); talkBox.classList.toggle('rc-empty', !turns.length);
-    if (!turns.length) return talkBox.append(el('div', { className: 'empty' }, el('h1', {}, ASK), el('div', { className: 'ra-ideas' }, el('p', {}, 'Tell me, or pick a route on the map.'), button('What do you suggest?', () => say('What do you suggest?')))));
+    if (!turns.length) return talkBox.append(el('div', { className: 'empty' }, el('h1', {}, ASK)));
     talkBox.append(newChat());
     turns.forEach((t, i) => { const bubble = turn(t.role, t.text); if (t.role === 'rose' && i === turns.length - 1 && t.offer && server) offer(t.offer, bubble); });
     down();
